@@ -4,7 +4,7 @@
 //   - Real game FPS via ETW (Event Tracing for Windows)
 //     Supports: DirectX 9/10/11/12, Vulkan, OpenGL via DXGI + DxgKrnl providers
 //   - GPU usage & temperature via LibreHardwareMonitor (supports NVIDIA, AMD, Intel)
-//   - CPU / RAM monitoring
+//   - CPU usage via PDH "% Processor Utility" (matches Task Manager), RAM monitoring
 //   - Hardware names (CPU model, GPU model)
 //   - Custom hotkey binding
 //   - System tray integration
@@ -23,6 +23,8 @@
 #include <comdef.h>
 #include <winhttp.h>
 #include <wincodec.h>
+#include <pdh.h>
+#include <pdhmsg.h>
 #include <chrono>
 #include <cstdio>
 #include <cstdarg>
@@ -43,6 +45,7 @@
 
 #pragma comment(lib, "winhttp.lib")
 #pragma comment(lib, "windowscodecs.lib")
+#pragma comment(lib, "pdh.lib")
 
 // Note: Link with -lwbemuuid -lole32 -loleaut32 for WMI support
 // Note: Link with lhwm-cpp-wrapper.lib and mscoree.lib for LibreHardwareMonitor support
@@ -2719,7 +2722,57 @@ static void StopEtwSession()
 // ═══════════════════════════════════════════════════════════════════════════
 // CPU usage
 // ═══════════════════════════════════════════════════════════════════════════
+// Fallback: classic "% Processor Time" from GetSystemTimes (idle vs busy ticks).
+static float GetCpuUsageSystemTimes();
+
+// Primary: PDH "% Processor Utility" — the counter Task Manager uses on Windows 10/11.
+// Unlike "% Processor Time" it accounts for frequency scaling (turbo / power saving),
+// so the value matches what users see in Task Manager. It can exceed 100% under turbo;
+// Task Manager clamps to 100, and so do we. English counter path keeps it locale-independent.
+static PDH_HQUERY   g_cpuPdhQuery   = nullptr;
+static PDH_HCOUNTER g_cpuPdhCounter = nullptr;
+static bool         g_cpuPdhFailed  = false;
+
 static float GetCpuUsage()
+{
+    // Always advance the GetSystemTimes baseline so the fallback stays valid if PDH fails later.
+    float fallback = GetCpuUsageSystemTimes();
+    if (g_cpuPdhFailed) return fallback;
+
+    if (!g_cpuPdhQuery) {
+        if (PdhOpenQueryW(nullptr, 0, &g_cpuPdhQuery) != ERROR_SUCCESS) {
+            g_cpuPdhQuery = nullptr;
+            g_cpuPdhFailed = true;
+            return fallback;
+        }
+        if (PdhAddEnglishCounterW(g_cpuPdhQuery, L"\\Processor Information(_Total)\\% Processor Utility",
+                                  0, &g_cpuPdhCounter) != ERROR_SUCCESS) {
+            PdhCloseQuery(g_cpuPdhQuery);
+            g_cpuPdhQuery = nullptr;
+            g_cpuPdhFailed = true;   // e.g. Windows 7/8 without the Utility counter
+            return fallback;
+        }
+        PdhCollectQueryData(g_cpuPdhQuery);  // first sample: rate counters need two
+        return fallback;
+    }
+
+    if (PdhCollectQueryData(g_cpuPdhQuery) != ERROR_SUCCESS) return fallback;
+    PDH_FMT_COUNTERVALUE v = {};
+    if (PdhGetFormattedCounterValue(g_cpuPdhCounter, PDH_FMT_DOUBLE | PDH_FMT_NOCAP100, nullptr, &v) != ERROR_SUCCESS ||
+        (v.CStatus != PDH_CSTATUS_VALID_DATA && v.CStatus != PDH_CSTATUS_NEW_DATA))
+        return fallback;
+    double pct = v.doubleValue;
+    if (pct < 0.0) pct = 0.0;
+    if (pct > 100.0) pct = 100.0;
+    return (float)pct;
+}
+
+static void ShutdownCpuUsage()
+{
+    if (g_cpuPdhQuery) { PdhCloseQuery(g_cpuPdhQuery); g_cpuPdhQuery = nullptr; }
+}
+
+static float GetCpuUsageSystemTimes()
 {
     static ULARGE_INTEGER sI = {}, sK = {}, sU = {};
     FILETIME fi, fk, fu;
@@ -4860,6 +4913,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
     DestroyWindow(g_hwnd);
     UnregisterClass("FPSOverlay", g_hInstance);
     ShutdownWMI();
+    ShutdownCpuUsage();
 
     return 0;
 }
