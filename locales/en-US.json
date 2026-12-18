@@ -3,7 +3,7 @@
     "file_purpose": "Primary English (en-US) locale catalog for FPS Overlay. Keys equal values; used as documentation mirror and optional runtime load.",
     "file_purpose_en": "Primary English (en-US) locale catalog for FPS Overlay.",
     "target_application": "FPS Overlay",
-    "application_version": "v1.8.0",
+    "application_version": "v2.0.0",
     "source_language": "en-US",
     "target_language": "en-US",
     "target_language_display_name": "English",
