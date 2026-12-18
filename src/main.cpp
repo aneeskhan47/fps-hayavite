@@ -1,8 +1,8 @@
 // FPS Overlay — Lightweight DirectX 11 + ImGui performance monitor
 //
 // Features:
-//   - Real game FPS via ETW (Event Tracing for Windows)
-//     Supports: DirectX 9/10/11/12, Vulkan, OpenGL via DXGI + DxgKrnl providers
+//   - Real game FPS via ETW using Intel PresentMon's PresentData library
+//     Supports: DirectX 9/10/11/12, Vulkan, OpenGL (no injection into games)
 //   - GPU usage & temperature via LibreHardwareMonitor (supports NVIDIA, AMD, Intel)
 //   - CPU usage via PDH "% Processor Utility" (matches Task Manager), RAM monitoring
 //   - Hardware names (CPU model, GPU model)
@@ -58,6 +58,7 @@
 #include "imgui_impl_dx11.h"
 #include "locale/locale.h"
 #include "locale/rtl_shape.h"
+#include "fps/fps_tracker.h"
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Constants & safety defines
@@ -96,42 +97,6 @@ enum SettingsTab {
 #define IDR_GITHUB_ICON  102
 #define IDR_KOFI_ICON    103
 
-#ifndef PROCESS_TRACE_MODE_EVENT_RECORD
-#define PROCESS_TRACE_MODE_EVENT_RECORD 0x10000000
-#endif
-#ifndef PROCESS_TRACE_MODE_REAL_TIME
-#define PROCESS_TRACE_MODE_REAL_TIME    0x00000100
-#endif
-#ifndef EVENT_CONTROL_CODE_ENABLE_PROVIDER
-#define EVENT_CONTROL_CODE_ENABLE_PROVIDER 1
-#endif
-#ifndef TRACE_LEVEL_INFORMATION
-#define TRACE_LEVEL_INFORMATION 4
-#endif
-
-// Microsoft-Windows-DXGI provider  {CA11C036-0102-4A2D-A6AD-F03CFED5D3C9}
-static const GUID DXGI_PROVIDER =
-    { 0xCA11C036, 0x0102, 0x4A2D, { 0xA6, 0xAD, 0xF0, 0x3C, 0xFE, 0xD5, 0xD3, 0xC9 } };
-
-// Microsoft-Windows-D3D9 provider  {783ACA0A-790E-4D7F-8451-AA850511C6B9}
-static const GUID D3D9_PROVIDER =
-    { 0x783ACA0A, 0x790E, 0x4D7F, { 0x84, 0x51, 0xAA, 0x85, 0x05, 0x11, 0xC6, 0xB9 } };
-
-// Microsoft-Windows-DxgKrnl provider  {802EC45A-1E99-4B83-9920-87C98277BA9D}
-// This captures presents at the kernel level for ALL graphics APIs: DX9/10/11/12, Vulkan, OpenGL
-static const GUID DXGKRNL_PROVIDER =
-    { 0x802EC45A, 0x1E99, 0x4B83, { 0x99, 0x20, 0x87, 0xC9, 0x82, 0x77, 0xBA, 0x9D } };
-
-// DxgKrnl keywords for Present tracking
-static const ULONGLONG DXGKRNL_KEYWORD_PRESENT = 0x8000000;  // Present keyword
-static const ULONGLONG DXGKRNL_KEYWORD_BASE    = 0x1;        // Base keyword
-
-// DxgKrnl event IDs for present tracking
-static const USHORT DXGKRNL_EVENT_PRESENT_INFO = 0x00B8;  // Present::Info (184)
-static const USHORT DXGKRNL_EVENT_FLIP_INFO    = 0x00A8;  // Flip::Info (168)
-static const USHORT DXGKRNL_EVENT_BLIT_INFO    = 0x00A6;  // Blit::Info (166)
-
-static const char* ETW_SESSION_NAME = "FPSOverlay_ETW";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Configuration
@@ -825,17 +790,10 @@ static float g_gpuTemp  = 0.0f;
 static float g_vramUsed  = 0.0f;  // in GB
 static float g_vramTotal = 0.0f;  // in GB
 
-// ── ETW state ──
-static TRACEHANDLE      g_etwSession = 0;
-static TRACEHANDLE      g_etwTrace   = 0;
-static std::thread      g_etwThread;
-static std::atomic<bool>  g_etwRunning{false};
-static std::atomic<float> g_gameFps{0.0f};
-static std::atomic<DWORD> g_targetPid{0};
+// ── Game FPS (PresentMon PresentData over ETW, see src/fps/fps_tracker.*) ──
 static DWORD              g_lastTargetPid = 0;    // to detect PID change
 static bool               g_etwAvailable = false;
 static bool               g_isAdmin = false;      // running as administrator?
-static double              g_qpcFreq     = 1.0;
 static char               g_targetProcessName[768] = "";  // UTF-8: tracked process (exe + description)
 
 // ── CPU temperature (WMI) ──
@@ -2503,220 +2461,16 @@ static void SelectGpu(int index)
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// ETW — game FPS capture (hooks DXGI Present events system-wide)
+// Game FPS capture — PresentMon PresentData over ETW (see src/fps/fps_tracker.*)
 // ═══════════════════════════════════════════════════════════════════════════
-static void WINAPI EtwCallback(PEVENT_RECORD pEvent)
-{
-    if (!g_etwRunning.load(std::memory_order_relaxed)) return;
-
-    DWORD pid = pEvent->EventHeader.ProcessId;
-    DWORD target = g_targetPid.load(std::memory_order_relaxed);
-    if (target == 0 || pid != target) return;
-
-    bool isValidPresentEvent = false;
-    bool isDxgiEvent = false;
-    bool isD3D9Event = false;
-    bool isDxgKrnlOnlyEvent = false;
-    
-    // Check for DXGI Present::Start (Event ID 42) - DirectX 10/11/12
-    if (memcmp(&pEvent->EventHeader.ProviderId, &DXGI_PROVIDER, sizeof(GUID)) == 0) {
-        if (pEvent->EventHeader.EventDescriptor.Id == 42) {
-            isValidPresentEvent = true;
-            isDxgiEvent = true;
-        }
-    }
-    // Check for D3D9 Present events (Event ID 1 = Present::Start)
-    else if (memcmp(&pEvent->EventHeader.ProviderId, &D3D9_PROVIDER, sizeof(GUID)) == 0) {
-        if (pEvent->EventHeader.EventDescriptor.Id == 1) {
-            isValidPresentEvent = true;
-            isD3D9Event = true;
-        }
-    }
-    // Check for DxgKrnl events - captures Vulkan, OpenGL, and all other graphics APIs at kernel level
-    else if (memcmp(&pEvent->EventHeader.ProviderId, &DXGKRNL_PROVIDER, sizeof(GUID)) == 0) {
-        USHORT eventId = pEvent->EventHeader.EventDescriptor.Id;
-        // Present::Info, Flip::Info, or Blit::Info events indicate a frame present
-        if (eventId == DXGKRNL_EVENT_PRESENT_INFO ||
-            eventId == DXGKRNL_EVENT_FLIP_INFO ||
-            eventId == DXGKRNL_EVENT_BLIT_INFO) {
-            isValidPresentEvent = true;
-            isDxgKrnlOnlyEvent = true;
-        }
-    }
-
-    if (!isValidPresentEvent) return;
-
-    double ts = (double)pEvent->EventHeader.TimeStamp.QuadPart / g_qpcFreq;
-
-    // Simple 1-second accumulator (all on the ETW thread — no lock needed)
-    static DWORD s_lastPid   = 0;
-    static double s_startTs  = 0;
-    static int   s_dxgiCount = 0;      // Count of DXGI events (DirectX 10/11/12)
-    static int   s_d3d9Count = 0;      // Count of D3D9 events
-    static int   s_dxgKrnlCount = 0;   // Count of DxgKrnl-only events (Vulkan/OpenGL)
-
-    if (pid != s_lastPid) { 
-        s_lastPid = pid; 
-        s_dxgiCount = 0;
-        s_d3d9Count = 0;
-        s_dxgKrnlCount = 0;
-        s_startTs = ts; 
-        return; 
-    }
-
-    // Count events by source
-    if (isDxgiEvent) s_dxgiCount++;
-    if (isD3D9Event) s_d3d9Count++;
-    if (isDxgKrnlOnlyEvent) s_dxgKrnlCount++;
-    
-    double elapsed = ts - s_startTs;
-    if (elapsed >= 1.0) {
-        // Prioritize DXGI/D3D9 (explicit game API calls) over DxgKrnl (kernel-level)
-        // This filters out desktop apps like explorer.exe that only show up in DxgKrnl
-        //
-        // Priority:
-        // 1. D3D9 events = DirectX 9 game
-        // 2. DXGI events = DirectX 10/11/12 game  
-        // 3. ONLY if no DXGI/D3D9 events, use DxgKrnl = Vulkan/OpenGL game
-        //
-        // Desktop apps (explorer, terminals, browsers) go through DWM which uses DxgKrnl,
-        // but they don't call DXGI/D3D9 Present directly, so they get filtered out.
-        
-        int frameCount = 0;
-        
-        if (s_d3d9Count > 0) {
-            // DirectX 9 game - use D3D9 count
-            frameCount = s_d3d9Count;
-        } else if (s_dxgiCount > 0) {
-            // DirectX 10/11/12 game - use DXGI count
-            frameCount = s_dxgiCount;
-        } else if (s_dxgKrnlCount > 0) {
-            // No DXGI/D3D9 events, only DxgKrnl
-            // This could be Vulkan/OpenGL OR a desktop app through DWM
-            // 
-            // Filter: Only count as a game if FPS >= 20
-            // Real games render at 20+ FPS, desktop apps typically < 20 FPS
-            float potentialFps = (float)s_dxgKrnlCount / (float)elapsed;
-            if (potentialFps >= 20.0f) {
-                frameCount = s_dxgKrnlCount;
-            }
-            // If < 20 FPS, treat as desktop app (frameCount stays 0)
-        }
-        
-        if (frameCount > 0) {
-            g_gameFps.store((float)frameCount / (float)elapsed, std::memory_order_relaxed);
-        } else {
-            g_gameFps.store(0.0f, std::memory_order_relaxed);
-        }
-        
-        s_dxgiCount = 0;
-        s_d3d9Count = 0;
-        s_dxgKrnlCount = 0;
-        s_startTs = ts;
-    }
-}
-
 static bool StartEtwSession()
 {
-    LARGE_INTEGER freq;
-    QueryPerformanceFrequency(&freq);
-    g_qpcFreq = (double)freq.QuadPart;
-
-    // Buffer for properties + session name
-    struct { EVENT_TRACE_PROPERTIES p; char name[256]; } buf;
-
-    // Stop any leftover session from a previous crash
-    ZeroMemory(&buf, sizeof(buf));
-    buf.p.Wnode.BufferSize   = sizeof(buf);
-    buf.p.LoggerNameOffset   = offsetof(decltype(buf), name);
-    ControlTraceA(0, ETW_SESSION_NAME, &buf.p, EVENT_TRACE_CONTROL_STOP);
-
-    // Prepare fresh properties
-    ZeroMemory(&buf, sizeof(buf));
-    buf.p.Wnode.BufferSize    = sizeof(buf);
-    buf.p.Wnode.Flags         = WNODE_FLAG_TRACED_GUID;
-    buf.p.Wnode.ClientContext = 1;                        // QPC timestamps
-    buf.p.LogFileMode         = EVENT_TRACE_REAL_TIME_MODE;
-    buf.p.LoggerNameOffset    = offsetof(decltype(buf), name);
-
-    ULONG rc = StartTraceA(&g_etwSession, ETW_SESSION_NAME, &buf.p);
-    if (rc != ERROR_SUCCESS) return false;
-
-    // Enable DXGI provider for DirectX 10/11/12 Present events
-    rc = EnableTraceEx2(g_etwSession, &DXGI_PROVIDER,
-                        EVENT_CONTROL_CODE_ENABLE_PROVIDER,
-                        TRACE_LEVEL_INFORMATION, 0, 0, 0, nullptr);
-    if (rc != ERROR_SUCCESS) {
-        ZeroMemory(&buf, sizeof(buf));
-        buf.p.Wnode.BufferSize = sizeof(buf);
-        buf.p.LoggerNameOffset = offsetof(decltype(buf), name);
-        ControlTraceA(g_etwSession, nullptr, &buf.p, EVENT_TRACE_CONTROL_STOP);
-        g_etwSession = 0;
-        return false;
-    }
-
-    // Enable D3D9 provider for DirectX 9 games
-    rc = EnableTraceEx2(g_etwSession, &D3D9_PROVIDER,
-                        EVENT_CONTROL_CODE_ENABLE_PROVIDER,
-                        TRACE_LEVEL_INFORMATION, 0, 0, 0, nullptr);
-    // D3D9 provider is optional - continue if it fails
-
-    // Enable DxgKrnl provider for Vulkan, OpenGL, and all other graphics APIs
-    // The Present keyword (0x8000000) captures Present, Flip, and Blit events at the kernel level
-    rc = EnableTraceEx2(g_etwSession, &DXGKRNL_PROVIDER,
-                        EVENT_CONTROL_CODE_ENABLE_PROVIDER,
-                        TRACE_LEVEL_INFORMATION, 
-                        DXGKRNL_KEYWORD_PRESENT | DXGKRNL_KEYWORD_BASE, 
-                        0, 0, nullptr);
-    if (rc != ERROR_SUCCESS) {
-        // DxgKrnl failed - continue anyway with just DXGI (DirectX will still work)
-        // This might fail on older Windows versions or without proper permissions
-    }
-
-    EVENT_TRACE_LOGFILEA logFile = {};
-    logFile.LoggerName          = const_cast<LPSTR>(ETW_SESSION_NAME);
-    logFile.ProcessTraceMode    = PROCESS_TRACE_MODE_REAL_TIME | PROCESS_TRACE_MODE_EVENT_RECORD;
-    logFile.EventRecordCallback = EtwCallback;
-
-    g_etwTrace = OpenTraceA(&logFile);
-    if (g_etwTrace == (TRACEHANDLE)INVALID_HANDLE_VALUE) {
-        ZeroMemory(&buf, sizeof(buf));
-        buf.p.Wnode.BufferSize = sizeof(buf);
-        buf.p.LoggerNameOffset = offsetof(decltype(buf), name);
-        ControlTraceA(g_etwSession, nullptr, &buf.p, EVENT_TRACE_CONTROL_STOP);
-        g_etwSession = 0;
-        return false;
-    }
-
-    g_etwRunning.store(true);
-    g_etwThread = std::thread([]() {
-        TRACEHANDLE h = g_etwTrace;
-        ProcessTrace(&h, 1, nullptr, nullptr);
-    });
-
-    return true;
+    return fps::Start();
 }
 
 static void StopEtwSession()
 {
-    if (!g_etwRunning.load()) return;
-    g_etwRunning.store(false);
-
-    if (g_etwTrace != 0 && g_etwTrace != (TRACEHANDLE)INVALID_HANDLE_VALUE) {
-        CloseTrace(g_etwTrace);
-        g_etwTrace = 0;
-    }
-    if (g_etwThread.joinable())
-        g_etwThread.join();
-
-    struct { EVENT_TRACE_PROPERTIES p; char name[256]; } buf;
-    ZeroMemory(&buf, sizeof(buf));
-    buf.p.Wnode.BufferSize = sizeof(buf);
-    buf.p.LoggerNameOffset = offsetof(decltype(buf), name);
-    ControlTraceA(g_etwSession, ETW_SESSION_NAME, &buf.p, EVENT_TRACE_CONTROL_STOP);
-    g_etwSession = 0;
-
-    g_gameFps.store(0.0f);
+    fps::Stop();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -4019,12 +3773,12 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
             DWORD currentPid = 0;
             if (fg && fg != g_hwnd) {
                 GetWindowThreadProcessId(fg, &currentPid);
-                g_targetPid.store(currentPid, std::memory_order_relaxed);
+                fps::SetTargetPid(currentPid);
             }
             
             // ── Reset FPS when target app changes or closes ──
             if (currentPid != g_lastTargetPid) {
-                g_gameFps.store(0.0f, std::memory_order_relaxed);
+                fps::Reset();
                 g_lastTargetPid = currentPid;
                 // Update process name
                 GetProcessName(currentPid, g_targetProcessName, sizeof(g_targetProcessName));
@@ -4035,13 +3789,13 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
                 if (hProc) {
                     DWORD exitCode = 0;
                     if (GetExitCodeProcess(hProc, &exitCode) && exitCode != STILL_ACTIVE) {
-                        g_gameFps.store(0.0f, std::memory_order_relaxed);
+                        fps::Reset();
                         g_lastTargetPid = 0;
                     }
                     CloseHandle(hProc);
                 } else {
                     // Process no longer exists
-                    g_gameFps.store(0.0f, std::memory_order_relaxed);
+                    fps::Reset();
                     g_lastTargetPid = 0;
                 }
             }
@@ -4099,7 +3853,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
             float ramTotal = cachedRamTotal;
 
             // ── Game FPS (from ETW) ──
-            float gameFps = g_gameFps.load(std::memory_order_relaxed);
+            float gameFps = fps::GetFps();
 
             // ── Handle CTRL key for dragging / right-click menu ──
             // Only respond to CTRL when cursor is hovering over the overlay

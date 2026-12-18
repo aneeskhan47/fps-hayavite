@@ -33,7 +33,7 @@ A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while
 
 ## Features
 
-- **FPS** — Real in-game framerate via Windows **ETW** (DirectX 9–12, OpenGL, Vulkan)
+- **FPS** — Real in-game framerate via Windows **ETW**, analysed with Intel **PresentMon**'s PresentData library (DirectX 9–12, OpenGL, Vulkan)
 - **CPU** — Usage, temperature, optional **power draw (W)**, optional **fan speed (RPM)**, and optional **clock (MHz)** with a minimal sparkline; pick the LHWM clock sensor in settings
 - **GPU** — Usage, temperature, optional **power draw (W)**, and optional **fan speed (RPM)** (NVIDIA, AMD, Intel via **LibreHardwareMonitor**)
 - **GPU core clock** — Optional **core frequency (MHz)** with a minimal sparkline; pick the clock sensor for the **selected GPU**
@@ -124,7 +124,7 @@ There are basically 3 ways to get real game FPS:
 | **Vendor Hooks** (NVIDIA/AMD overlays) | Built into their drivers | Comes with hundreds of MB of bloatware and background services |
 | **ETW** (Windows Event Tracing) | Kernel-level Windows API that fires events when any process presents a frame | Requires admin privileges |
 
-I went with **ETW** because:
+I went with **ETW** because (frames are analysed with the same PresentData library that powers Intel's PresentMon):
 
 - **Anti-cheat safe** — Doesn't touch game processes at all
 - **Universal** — Works with DirectX 9/10/11/12, OpenGL, and Vulkan games
@@ -139,9 +139,9 @@ The tradeoff is that ETW requires admin because it's a system-wide kernel tracin
 | DirectX 12 | ✅ Yes |
 | DirectX 11 | ✅ Yes |
 | DirectX 10/10.1 | ✅ Yes |
-| DirectX 9 | ✅ Yes (via D3D9 ETW provider) |
-| OpenGL | ✅ Yes (via DxgKrnl ETW provider) |
-| Vulkan | ✅ Yes (via DxgKrnl ETW provider) |
+| DirectX 9 | ✅ Yes (D3D9 ETW events, via PresentMon PresentData) |
+| OpenGL | ✅ Yes (DxgKrnl ETW events, via PresentMon PresentData) |
+| Vulkan | ✅ Yes (DxgKrnl ETW events, via PresentMon PresentData) |
 
 ## Building from Source
 
@@ -166,6 +166,7 @@ The output is `build\overlay\overlay.exe` along with required DLLs.
 - [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) — Cross-vendor hardware monitoring
 - [lhwm-cpp-wrapper](https://gitlab.com/OpenRGBDevelopers/lhwm-wrapper) — C++ wrapper for LibreHardwareMonitor
 - [RTLScript](https://github.com/neondigital/RTLScript) — RTLScript library for RTL language support.
+- [PresentMon](https://github.com/GameTechDev/PresentMon) (PresentData, v2.3.1, MIT) — ETW frame capture and analysis
 - DirectX 11 SDK (Windows SDK)
 
 ## Project Structure
@@ -177,7 +178,8 @@ fps-overlay/
 │   └── resource.rc     # Windows resources (icon, version info)
 ├── libs/
 │   ├── imgui/          # Dear ImGui library
-│   └── lhwm/           # LibreHardwareMonitor wrapper
+│   ├── lhwm/           # LibreHardwareMonitor wrapper
+│   └── PresentMon/     # Intel PresentMon PresentData (FPS capture)
 ├── build/              # Build output
 │   ├── overlay/        # Release binaries (from build-msvc.bat)
 │   │   ├── overlay.exe
@@ -196,7 +198,7 @@ fps-overlay/
 - **Build:** MSVC (Visual Studio Build Tools)
 - **Graphics:** DirectX 11
 - **UI:** Dear ImGui
-- **FPS Tracking:** Windows ETW (Event Tracing for Windows) with D3D9, DXGI, and DxgKrnl providers
+- **FPS Tracking:** Windows ETW (Event Tracing for Windows) analysed by Intel PresentMon's PresentData library
 - **CPU Stats:** LibreHardwareMonitor 
 - **GPU Stats:** LibreHardwareMonitor (supports NVIDIA, AMD, Intel)
 - **Windowing:** Win32 API (layered transparent window)\
@@ -208,6 +210,7 @@ fps-overlay/
 - [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) - LibreHardwareMonitor library
 - [lhwm-cpp-wrapper](https://gitlab.com/OpenRGBDevelopers/lhwm-wrapper) - C++ wrapper for LibreHardwareMonitor
 - [RTLScript](https://github.com/neondigital/RTLScript) - RTLScript library for RTL language support.
+- [PresentMon](https://github.com/GameTechDev/PresentMon) - Intel PresentMon PresentData library for frame capture.
 
 ## Like this project?
 
