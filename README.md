@@ -35,9 +35,9 @@ A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while
 
 - **FPS** — Real in-game framerate via Windows **ETW**, analysed with Intel **PresentMon**'s PresentData library (DirectX 9–12, OpenGL, Vulkan)
 - **CPU** — Usage, temperature, optional **power draw (W)**, optional **fan speed (RPM)**, and optional **clock (MHz)** with a minimal sparkline; pick the LHWM clock sensor in settings
-- **GPU** — Usage, temperature, optional **power draw (W)**, and optional **fan speed (RPM)** (NVIDIA, AMD, Intel via **LibreHardwareMonitor**)
-- **GPU core clock** — Optional **core frequency (MHz)** with a minimal sparkline; pick the clock sensor for the **selected GPU**
-- **Multi-GPU** — Detect all discrete GPUs and choose which one to monitor
+- **GPU** — Usage, temperature, optional **power draw (W)**, and optional **fan speed (RPM)** (NVIDIA, AMD, Intel) read natively through **NVML**, **D3DKMT** and **PDH** (the same counters Task Manager uses), with **LibreHardwareMonitor** as fallback
+- **GPU core clock** — Optional **core frequency (MHz)** with a minimal sparkline; pick the native clock or an LHWM clock sensor for the **selected GPU**
+- **Multi-GPU** — Detect all GPUs (listed instantly from DXGI) and choose which one to monitor
 - **VRAM** — Memory usage (percent and used / total GB)
 - **RAM** — System memory usage (percent and used / total GB)
 - **Three layouts** — **Vertical** stack, **horizontal** compact one-liner, or a **Steam-style** bar
@@ -97,7 +97,7 @@ Or build it yourself [(see below)](#building-from-source).
    1. It will prompt you to install PawnIO if it's not already installed or update it if it's outdated.
    2. You must restart your computer after the installation or updating PawnIO for FPS Overlay to work.   
 > [!NOTE]
-> PawnIO is a driver that is required for LibreHardwareMonitor to work which FPS Overlay rely on to get CPU and GPU stats. It is also used by the popular tools like OpenRGB. You can learn more about PawnIO [here](https://pawnio.eu/).
+> PawnIO is a driver that is required for LibreHardwareMonitor to work which FPS Overlay relies on to get CPU stats (and GPU stats the native sources cannot provide). It is also used by the popular tools like OpenRGB. You can learn more about PawnIO [here](https://pawnio.eu/).
 2. Select which stats you want to display
 3. Choose your position, layout, and hotkeys
 4. Click **Start Overlay**
@@ -200,7 +200,7 @@ fps-overlay/
 - **UI:** Dear ImGui
 - **FPS Tracking:** Windows ETW (Event Tracing for Windows) analysed by Intel PresentMon's PresentData library
 - **CPU Stats:** LibreHardwareMonitor 
-- **GPU Stats:** LibreHardwareMonitor (supports NVIDIA, AMD, Intel)
+- **GPU Stats:** NVML (NVIDIA), D3DKMT adapter perf data and PDH GPU counters (vendor neutral), LibreHardwareMonitor as fallback
 - **Windowing:** Win32 API (layered transparent window)\
 
 ## Credits

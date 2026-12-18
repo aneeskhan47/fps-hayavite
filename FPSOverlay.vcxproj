@@ -101,6 +101,7 @@
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\locale\locale.cpp" />
     <ClCompile Include="src\locale\rtl_shape.cpp" />
+    <ClCompile Include="src\gpu\gpu_native.cpp" />
     <ClCompile Include="libs\RTLScript\RTLScript\RTLScript.cpp" />
     <ClCompile Include="libs\RTLScript\RTLScript\RTLScript-RAII.cpp" />
     <ClCompile Include="libs\imgui\imgui.cpp" />

@@ -3,7 +3,9 @@
 // Features:
 //   - Real game FPS via ETW using Intel PresentMon's PresentData library
 //     Supports: DirectX 9/10/11/12, Vulkan, OpenGL (no injection into games)
-//   - GPU usage & temperature via LibreHardwareMonitor (supports NVIDIA, AMD, Intel)
+//   - GPU stats from native sources (NVML, D3DKMT, PDH — no driver, no .NET), with
+//     LibreHardwareMonitor sensors as fallback (NVIDIA, AMD, Intel)
+//   - CPU temperature / power / fan / clocks via LibreHardwareMonitor
 //   - CPU usage via PDH "% Processor Utility" (matches Task Manager), RAM monitoring
 //   - Hardware names (CPU model, GPU model)
 //   - Custom hotkey binding
@@ -59,6 +61,7 @@
 #include "locale/locale.h"
 #include "locale/rtl_shape.h"
 #include "fps/fps_tracker.h"
+#include "gpu/gpu_native.h"
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Constants & safety defines
@@ -144,6 +147,7 @@ struct OverlayConfig {
     float customX = -1.0f;    // custom position (-1 = use corner preset)
     float customY = -1.0f;
     int  selectedGpu = 0;     // selected GPU index (0 = first GPU)
+    char selectedGpuName[256] = "";  // selected GPU name (stable across list order changes)
     int  overlayScale = 100;  // 50..200 % UI scale for all layouts
     bool showCpuPower = false;
     bool showGpuPower = false;
@@ -158,7 +162,7 @@ struct OverlayConfig {
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
-// GPU list (for multi-GPU support via LHWM)
+// GPU list (multi-GPU): native adapters (gpu_native) merged with LHWM GPU nodes
 // ═══════════════════════════════════════════════════════════════════════════
 #define MAX_GPUS 8
 
@@ -173,6 +177,7 @@ struct GpuInfo {
     std::string powerPath;         // LHWM sensor path for GPU power (Watts)
     std::string fanPath;           // LHWM sensor path for GPU fan speed (RPM)
     std::vector<std::pair<std::string, std::string>> coreClockOpts; // display name, path
+    int         nativeIndex = -1;  // index into gpu::Adapters(), -1 = LHWM-only GPU
 };
 static GpuInfo g_gpuList[MAX_GPUS];
 static int g_gpuCount = 0;
@@ -418,7 +423,8 @@ static void LoadConfig(OverlayConfig& cfg)
     
     // GPU selection
     cfg.selectedGpu   = ReadIniInt("GPU", "selectedGpu", 0);
-    
+    ReadIniStr("GPU", "selectedGpuName", cfg.selectedGpuName, sizeof(cfg.selectedGpuName));
+
     // Clamp values to valid ranges
     if (cfg.position < POS_TOP_LEFT || cfg.position > POS_BOTTOM_RIGHT) cfg.position = POS_TOP_LEFT;
     if (cfg.opacity < 0) cfg.opacity = 0;
@@ -534,6 +540,7 @@ static void SaveConfig(const OverlayConfig& cfg)
     
     // GPU selection
     WriteIniInt("GPU", "selectedGpu", cfg.selectedGpu);
+    WriteIniStr("GPU", "selectedGpuName", cfg.selectedGpuName);
 
     WriteIniStr("App", "language", cfg.language);
     WriteIniInt("App", "settingsTab", cfg.settingsTab);
@@ -826,6 +833,68 @@ static int   g_cpuSparkN = 0;
 static float g_gpuSpark[FREQ_SPARK_LEN];
 static int   g_gpuSparkN = 0;
 
+// LHWM sensor scan. Built on the background init thread, then applied on the main thread
+// (ApplyLhwmScan) so the UI never reads sensor paths or the GPU list while they change.
+struct LhwmGpuNode {
+    GpuInfo  info;
+    uint32_t vendorId = 0;  // from the sensor path: 0x10DE / 0x1002 / 0x8086, 0 = unknown
+};
+struct LhwmScan {
+    bool ok = false;
+    std::string cpuTempPath, cpuPowerPath, cpuFanPath;
+    std::vector<std::pair<std::string, std::string>> cpuClockOpts;
+    std::vector<LhwmGpuNode> gpus;
+};
+static LhwmScan          g_lhwmScan;              // owned by the init thread until g_lhwmScanReady
+static std::atomic<bool> g_lhwmScanReady{false};
+static std::atomic<bool> g_lhwmInitFinished{false};  // set on the main thread once the scan is applied
+
+// ── Native GPU telemetry (src/gpu/gpu_native.*): NVML / D3DKMT / PDH, LHWM as fallback ──
+static const char* kNativeGpuClockPath = "native:gpu-core";
+static gpu::Sample g_gpuNative;  // latest native readings for the selected GPU (refreshed each frame)
+
+static bool IsNativeClockPath(const char* p) { return p && strncmp(p, "native:", 7) == 0; }
+
+static bool SelectedGpuIsNative()
+{
+    const int i = g_Config.selectedGpu;
+    return i >= 0 && i < g_gpuCount && g_gpuList[i].nativeIndex >= 0;
+}
+
+// Any GPU stats at all for the selected GPU (native or LHWM).
+static bool GpuStatsAvailable()
+{
+    return g_gpuCount > 0 && (SelectedGpuIsNative() || g_lhwmAvailable);
+}
+
+static bool GpuPowerAvailable()
+{
+    return g_gpuCount > 0 && (g_gpuNative.powerW >= 0.f || (g_lhwmAvailable && !g_lhwmGpuPowerPath.empty()));
+}
+
+static bool GpuFanAvailable()
+{
+    return g_gpuCount > 0 && (g_gpuNative.fanRpm >= 0.f || (g_lhwmAvailable && !g_lhwmGpuFanPath.empty()));
+}
+
+static bool GpuClockAvailable()
+{
+    const char* p = g_Config.gpuCoreFreqPath;
+    if (!p[0] || g_gpuCount == 0) return false;
+    if (IsNativeClockPath(p))
+        return SelectedGpuIsNative() && gpu::Adapters()[g_gpuList[g_Config.selectedGpu].nativeIndex].hasClock;
+    return g_lhwmAvailable;
+}
+
+// Settings-tab state of a GPU metric: native reading present → OK; otherwise it depends on LHWM.
+enum MetricState { METRIC_OK, METRIC_LOADING, METRIC_UNAVAILABLE };
+static MetricState GpuMetricState(bool nativeHas, bool lhwmHas)
+{
+    if (g_gpuCount > 0 && nativeHas) return METRIC_OK;
+    if (!g_lhwmInitFinished.load(std::memory_order_acquire)) return METRIC_LOADING;
+    return (g_lhwmAvailable && g_gpuCount > 0 && lhwmHas) ? METRIC_OK : METRIC_UNAVAILABLE;
+}
+
 static bool FreqPathValid(const char* p, const std::vector<std::pair<std::string, std::string>>& opts)
 {
     if (!p || !p[0]) return false;
@@ -836,6 +905,8 @@ static bool FreqPathValid(const char* p, const std::vector<std::pair<std::string
 
 static void ValidateFrequencyPaths()
 {
+    // Saved LHWM sensor paths cannot be checked until the LHWM scan is applied.
+    if (!g_lhwmInitFinished.load(std::memory_order_acquire)) return;
     if (!FreqPathValid(g_Config.cpuFreqPath, g_cpuClockOpts))
         g_Config.cpuFreqPath[0] = '\0';
     if (g_gpuCount > 0 && g_Config.selectedGpu >= 0 && g_Config.selectedGpu < g_gpuCount) {
@@ -860,17 +931,22 @@ static void SparkPush(float* buf, int& n, int cap, float v)
 
 static void PollClockSensors()
 {
-    if (!g_lhwmAvailable) return;
     try {
-        if (g_Config.showCpuFreq && g_Config.cpuFreqPath[0])
+        if (g_lhwmAvailable && g_Config.showCpuFreq && g_Config.cpuFreqPath[0])
             g_cpuClockMHz = LHWM::GetSensorValue(std::string(g_Config.cpuFreqPath));
         else
             g_cpuClockMHz = 0.f;
 
-        if (g_Config.showGpuCoreFreq && g_Config.gpuCoreFreqPath[0])
-            g_gpuCoreClockMHz = LHWM::GetSensorValue(std::string(g_Config.gpuCoreFreqPath));
-        else
+        if (g_Config.showGpuCoreFreq && GpuClockAvailable()) {
+            if (IsNativeClockPath(g_Config.gpuCoreFreqPath)) {
+                const float mhz = gpu::GetSample().coreClockMHz;  // sampled every 125 ms off-thread
+                g_gpuCoreClockMHz = mhz > 0.f ? mhz : 0.f;
+            } else {
+                g_gpuCoreClockMHz = LHWM::GetSensorValue(std::string(g_Config.gpuCoreFreqPath));
+            }
+        } else {
             g_gpuCoreClockMHz = 0.f;
+        }
 
         SparkPush(g_cpuSpark, g_cpuSparkN, FREQ_SPARK_LEN, g_cpuClockMHz > 0.f ? g_cpuClockMHz : 0.f);
         SparkPush(g_gpuSpark, g_gpuSparkN, FREQ_SPARK_LEN, g_gpuCoreClockMHz > 0.f ? g_gpuCoreClockMHz : 0.f);
@@ -2091,14 +2167,6 @@ static bool IsLhwmGpuHardwareNode(const std::string& name)
     return false;
 }
 
-// Find an existing GPU in the list by name, or return -1
-static int FindGpuByName(const char* name) {
-    for (int i = 0; i < g_gpuCount; i++) {
-        if (strcmp(g_gpuList[i].name, name) == 0) return i;
-    }
-    return -1;
-}
-
 static bool IsGpuMemoryClockSensor(const std::string& name)
 {
     std::string n;
@@ -2170,15 +2238,18 @@ static int CpuTempFallbackPriority(const std::string& sensorName)
     return 10;
 }
 
-static bool InitLHWM()
+static bool InitLHWM(LhwmScan& scan)
 {
     try {
         auto sensors = LHWM::GetHardwareSensorMap();
         if (sensors.empty()) return false;
 
-        g_cpuClockOpts.clear();
-        for (int gi = 0; gi < MAX_GPUS; gi++)
-            g_gpuList[gi].coreClockOpts.clear();
+        auto& gpus = scan.gpus;
+        auto findGpu = [&](const char* name) -> int {
+            for (size_t i = 0; i < gpus.size(); i++)
+                if (strcmp(gpus[i].info.name, name) == 0) return (int)i;
+            return -1;
+        };
         
         // The map structure from lhwm-cpp-wrapper is:
         // Key (map key) = Hardware name (e.g., "AMD Ryzen 9 5900HS...")
@@ -2189,7 +2260,6 @@ static bool InitLHWM()
         
         std::string cpuTempFallbackPath;
         int         cpuTempFallbackPri = -1;
-        g_gpuCount = 0;  // Reset GPU count
         
         for (const auto& [hardwareName, sensorList] : sensors) {
             // Check if this is CPU or GPU hardware by hardware name
@@ -2202,7 +2272,7 @@ static bool InitLHWM()
             
             // If this is a GPU hardware node (discrete or integrated), find or create list entry
             int gpuIndex = -1;
-            if (isGpuHardware && g_gpuCount < MAX_GPUS) {
+            if (isGpuHardware && gpus.size() < MAX_GPUS) {
                 // Clean the hardware name - LHWM may return "Name : /path", we only want the name
                 std::string cleanName = hardwareName;
                 size_t colonPos = cleanName.find(" : ");
@@ -2210,20 +2280,20 @@ static bool InitLHWM()
                     cleanName = cleanName.substr(0, colonPos);
                 }
                 
-                gpuIndex = FindGpuByName(cleanName.c_str());
+                gpuIndex = findGpu(cleanName.c_str());
                 if (gpuIndex < 0) {
                     // New GPU - add to list
-                    gpuIndex = g_gpuCount;
-                    snprintf(g_gpuList[gpuIndex].name, sizeof(g_gpuList[gpuIndex].name), "%s", cleanName.c_str());
-                    g_gpuList[gpuIndex].tempPath.clear();
-                    g_gpuList[gpuIndex].loadPath.clear();
-                    g_gpuList[gpuIndex].loadPathPri = -1;
-                    g_gpuList[gpuIndex].vramUsedPath.clear();
-                    g_gpuList[gpuIndex].vramTotalPath.clear();
-                    g_gpuList[gpuIndex].vramTotalPri = -1;
-                    g_gpuList[gpuIndex].powerPath.clear();
-                    g_gpuList[gpuIndex].fanPath.clear();
-                    g_gpuCount++;
+                    gpuIndex = (int)gpus.size();
+                    gpus.emplace_back();
+                    snprintf(gpus[gpuIndex].info.name, sizeof(gpus[gpuIndex].info.name), "%s", cleanName.c_str());
+                    gpus[gpuIndex].info.tempPath.clear();
+                    gpus[gpuIndex].info.loadPath.clear();
+                    gpus[gpuIndex].info.loadPathPri = -1;
+                    gpus[gpuIndex].info.vramUsedPath.clear();
+                    gpus[gpuIndex].info.vramTotalPath.clear();
+                    gpus[gpuIndex].info.vramTotalPri = -1;
+                    gpus[gpuIndex].info.powerPath.clear();
+                    gpus[gpuIndex].info.fanPath.clear();
                 }
             }
             
@@ -2239,20 +2309,20 @@ static bool InitLHWM()
                                   sensorPath.find("/gpu-intel/") != std::string::npos);
                 
                 // CPU fan — search all non-GPU hardware for a fan sensor named "CPU"
-                if (sensorType == "Fan" && !isGpuPath && g_lhwmCpuFanPath.empty()) {
+                if (sensorType == "Fan" && !isGpuPath && scan.cpuFanPath.empty()) {
                     std::string nl;
                     nl.reserve(sensorName.size());
                     for (char c : sensorName) nl += (char)tolower((unsigned char)c);
                     if (nl.find("cpu") != std::string::npos)
-                        g_lhwmCpuFanPath = sensorPath;
+                        scan.cpuFanPath = sensorPath;
                 }
 
                 // CPU power sensors
                 if ((isCpuHardware || isCpuPath) && !isGpuPath && sensorType == "Power") {
                     if (sensorName.find("Package") != std::string::npos) {
-                        g_lhwmCpuPowerPath = sensorPath;
-                    } else if (g_lhwmCpuPowerPath.empty()) {
-                        g_lhwmCpuPowerPath = sensorPath;
+                        scan.cpuPowerPath = sensorPath;
+                    } else if (scan.cpuPowerPath.empty()) {
+                        scan.cpuPowerPath = sensorPath;
                     }
                 }
 
@@ -2263,11 +2333,11 @@ static bool InitLHWM()
                     // 2. "Package" - Intel package temp
                     // 3. Fallback: prefer Core (Tctl/Tdie), then other Tdie/Tctl, then CCD, else any
                     if (IsAmdSocCpuTempSensorName(sensorName)) {
-                        g_lhwmCpuTempPath = sensorPath;  // Best choice for AMD (when present)
-                    } else if (g_lhwmCpuTempPath.empty() &&
+                        scan.cpuTempPath = sensorPath;  // Best choice for AMD (when present)
+                    } else if (scan.cpuTempPath.empty() &&
                                sensorName.find("Package") != std::string::npos) {
-                        g_lhwmCpuTempPath = sensorPath;  // Best choice for Intel
-                    } else if (g_lhwmCpuTempPath.empty()) {
+                        scan.cpuTempPath = sensorPath;  // Best choice for Intel
+                    } else if (scan.cpuTempPath.empty()) {
                         int p = CpuTempFallbackPriority(sensorName);
                         if (p > cpuTempFallbackPri) {
                             cpuTempFallbackPath = sensorPath;
@@ -2278,6 +2348,11 @@ static bool InitLHWM()
                 
                 // GPU sensors - store in the GPU's entry
                 if (gpuIndex >= 0) {
+                    if (!gpus[gpuIndex].vendorId) {
+                        if (sensorPath.find("/gpu-nvidia/") != std::string::npos)     gpus[gpuIndex].vendorId = 0x10DE;
+                        else if (sensorPath.find("/gpu-amd/") != std::string::npos)   gpus[gpuIndex].vendorId = 0x1002;
+                        else if (sensorPath.find("/gpu-intel/") != std::string::npos) gpus[gpuIndex].vendorId = 0x8086;
+                    }
                     if (sensorType == "Temperature") {
                         // Prefer "GPU Core" exactly, avoid "Hot Spot" (matches Task Manager)
                         bool isHotSpot = (sensorName.find("Hot Spot") != std::string::npos ||
@@ -2286,9 +2361,9 @@ static bool InitLHWM()
                                           sensorName.find("GPU Core") != std::string::npos);
                         
                         if (isGpuCore && !isHotSpot) {
-                            g_gpuList[gpuIndex].tempPath = sensorPath;  // Best choice
-                        } else if (g_gpuList[gpuIndex].tempPath.empty() && !isHotSpot) {
-                            g_gpuList[gpuIndex].tempPath = sensorPath;  // Fallback (not hotspot)
+                            gpus[gpuIndex].info.tempPath = sensorPath;  // Best choice
+                        } else if (gpus[gpuIndex].info.tempPath.empty() && !isHotSpot) {
+                            gpus[gpuIndex].info.tempPath = sensorPath;  // Fallback (not hotspot)
                         }
                     }
                     else if (sensorType == "Load") {
@@ -2298,21 +2373,21 @@ static bool InitLHWM()
                         int pri = (sensorName == "GPU Core") ? 2
                                 : (sensorName.find("GPU Core") != std::string::npos) ? 1
                                 : 0;
-                        if (pri > g_gpuList[gpuIndex].loadPathPri) {
-                            g_gpuList[gpuIndex].loadPath    = sensorPath;
-                            g_gpuList[gpuIndex].loadPathPri = pri;
+                        if (pri > gpus[gpuIndex].info.loadPathPri) {
+                            gpus[gpuIndex].info.loadPath    = sensorPath;
+                            gpus[gpuIndex].info.loadPathPri = pri;
                         }
                     }
                     else if (sensorType == "SmallData" || sensorType == "Data") {
                         if (sensorName.find("Memory Used") != std::string::npos ||
                             sensorName.find("GPU Memory Used") != std::string::npos) {
-                            g_gpuList[gpuIndex].vramUsedPath = sensorPath;
+                            gpus[gpuIndex].info.vramUsedPath = sensorPath;
                         }
                         else {
                             int totPri = VramTotalSensorPriority(sensorName);
-                            if (totPri >= 0 && totPri > g_gpuList[gpuIndex].vramTotalPri) {
-                                g_gpuList[gpuIndex].vramTotalPath = sensorPath;
-                                g_gpuList[gpuIndex].vramTotalPri = totPri;
+                            if (totPri >= 0 && totPri > gpus[gpuIndex].info.vramTotalPri) {
+                                gpus[gpuIndex].info.vramTotalPath = sensorPath;
+                                gpus[gpuIndex].info.vramTotalPri = totPri;
                             }
                         }
                     }
@@ -2321,22 +2396,22 @@ static bool InitLHWM()
                         if (IsGpuMemoryClockSensor(sensorName))
                             continue;
                         bool dup = false;
-                        for (const auto& e : g_gpuList[gpuIndex].coreClockOpts)
+                        for (const auto& e : gpus[gpuIndex].info.coreClockOpts)
                             if (e.second == sensorPath) { dup = true; break; }
                         if (!dup)
-                            g_gpuList[gpuIndex].coreClockOpts.push_back({ sensorName, sensorPath });
+                            gpus[gpuIndex].info.coreClockOpts.push_back({ sensorName, sensorPath });
                     }
                     else if (sensorType == "Power") {
                         // Prefer Package power; fall back to first available power sensor
                         if (sensorName.find("Package") != std::string::npos ||
-                            g_gpuList[gpuIndex].powerPath.empty()) {
-                            g_gpuList[gpuIndex].powerPath = sensorPath;
+                            gpus[gpuIndex].info.powerPath.empty()) {
+                            gpus[gpuIndex].info.powerPath = sensorPath;
                         }
                     }
                     else if (sensorType == "Fan") {
                         // Prefer "GPU Fan" (summary); fall back to first fan sensor found
-                        if (sensorName == "GPU Fan" || g_gpuList[gpuIndex].fanPath.empty()) {
-                            g_gpuList[gpuIndex].fanPath = sensorPath;
+                        if (sensorName == "GPU Fan" || gpus[gpuIndex].info.fanPath.empty()) {
+                            gpus[gpuIndex].info.fanPath = sensorPath;
                         }
                     }
                 }
@@ -2344,95 +2419,56 @@ static bool InitLHWM()
                 if (sensorType == "Clock") {
                     if ((isCpuHardware || isCpuPath) && !isGpuPath) {
                         bool dup = false;
-                        for (const auto& e : g_cpuClockOpts)
+                        for (const auto& e : scan.cpuClockOpts)
                             if (e.second == sensorPath) { dup = true; break; }
                         if (!dup)
-                            g_cpuClockOpts.push_back({ sensorName, sensorPath });
+                            scan.cpuClockOpts.push_back({ sensorName, sensorPath });
                     }
                 }
             }
         }
         
         // Use fallback CPU temp if needed
-        if (g_lhwmCpuTempPath.empty() && !cpuTempFallbackPath.empty()) {
-            g_lhwmCpuTempPath = cpuTempFallbackPath;
+        if (scan.cpuTempPath.empty() && !cpuTempFallbackPath.empty()) {
+            scan.cpuTempPath = cpuTempFallbackPath;
         }
         
-        // Clamp selected GPU to valid range
-        if (g_Config.selectedGpu >= g_gpuCount) {
-            g_Config.selectedGpu = 0;
-        }
-        
-        // Set active GPU paths and name
-        if (g_gpuCount > 0) {
-            int idx = g_Config.selectedGpu;
-            g_lhwmGpuTempPath = g_gpuList[idx].tempPath;
-            g_lhwmGpuLoadPath = g_gpuList[idx].loadPath;
-            g_lhwmGpuVramUsedPath = g_gpuList[idx].vramUsedPath;
-            g_lhwmGpuVramTotalPath = g_gpuList[idx].vramTotalPath;
-            g_lhwmGpuPowerPath = g_gpuList[idx].powerPath;
-            g_lhwmGpuFanPath   = g_gpuList[idx].fanPath;
-            snprintf(g_gpuName, sizeof(g_gpuName), "%s", g_gpuList[idx].name);
-        }
-
-        ValidateFrequencyPaths();
-        
-        return !g_lhwmCpuTempPath.empty() || g_gpuCount > 0;
+        return !scan.cpuTempPath.empty() || !gpus.empty();
     }
     catch (...) {
         return false;
     }
 }
 
-static std::atomic<bool> g_lhwmInitFinished{false};
-
 static void LhwmBackgroundInitThread()
 {
+    LhwmScan scan;
     bool ok = false;
     try {
-        ok = InitLHWM();
+        ok = InitLHWM(scan);
     } catch (...) {
         ok = false;
     }
-    g_lhwmAvailable = ok;
-    g_lhwmInitFinished.store(true, std::memory_order_release);
+    scan.ok = ok;
+    g_lhwmScan = std::move(scan);
+    g_lhwmScanReady.store(true, std::memory_order_release);  // main thread applies it (ApplyLhwmScan)
 }
 
+// CPU sensors that only LibreHardwareMonitor provides (temperature, package power, fan).
 static void PollLHWMStats()
 {
     if (!g_lhwmAvailable) return;
-    
+
     try {
         // CPU temperature (stored in g_lhwmCpuTemp, used directly elsewhere)
         if (!g_lhwmCpuTempPath.empty()) {
             g_lhwmCpuTemp = LHWM::GetSensorValue(g_lhwmCpuTempPath);
         }
-        
-        // GPU stats - write directly to unified variables
-        if (!g_lhwmGpuTempPath.empty()) {
-            g_gpuTemp = LHWM::GetSensorValue(g_lhwmGpuTempPath);
-        }
-        if (!g_lhwmGpuLoadPath.empty()) {
-            g_gpuUsage = LHWM::GetSensorValue(g_lhwmGpuLoadPath);
-        }
-        if (!g_lhwmGpuVramUsedPath.empty()) {
-            // Value is in MB, convert to GB
-            g_vramUsed = LHWM::GetSensorValue(g_lhwmGpuVramUsedPath) / 1024.0f;
-        }
-        if (!g_lhwmGpuVramTotalPath.empty()) {
-            g_vramTotal = LHWM::GetSensorValue(g_lhwmGpuVramTotalPath) / 1024.0f;
-        }
         if (!g_lhwmCpuPowerPath.empty()) {
             g_cpuPower = LHWM::GetSensorValue(g_lhwmCpuPowerPath);
         }
-        if (!g_lhwmGpuPowerPath.empty()) {
-            g_gpuPower = LHWM::GetSensorValue(g_lhwmGpuPowerPath);
-        }
         if (!g_lhwmCpuFanPath.empty()) {
             g_cpuFanRpm = LHWM::GetSensorValue(g_lhwmCpuFanPath);
-        }
-        if (!g_lhwmGpuFanPath.empty()) {
-            g_gpuFanRpm = LHWM::GetSensorValue(g_lhwmGpuFanPath);
         }
     }
     catch (...) {
@@ -2440,14 +2476,58 @@ static void PollLHWMStats()
     }
 }
 
-// Switch to a different GPU by index
-static void SelectGpu(int index)
+static float LhwmReadOr(const std::string& path, float fallback)
+{
+    if (!g_lhwmAvailable || path.empty()) return fallback;
+    try {
+        return LHWM::GetSensorValue(path);
+    } catch (...) {
+        return fallback;
+    }
+}
+
+// GPU stats for the selected GPU: native readings first (gpu_native), LHWM sensors only
+// for what the native sources cannot provide on this GPU / driver.
+static void PollGpuStats()
+{
+    const gpu::Sample& s = g_gpuNative;
+    g_gpuUsage  = s.usagePct    >= 0.f ? s.usagePct    : LhwmReadOr(g_lhwmGpuLoadPath, g_gpuUsage);
+    g_gpuTemp   = s.tempC       >= 0.f ? s.tempC       : LhwmReadOr(g_lhwmGpuTempPath, g_gpuTemp);
+    // LHWM reports VRAM in MB; the overlay shows GB
+    g_vramUsed  = s.vramUsedGB  >= 0.f ? s.vramUsedGB  : LhwmReadOr(g_lhwmGpuVramUsedPath, g_vramUsed * 1024.0f) / 1024.0f;
+    g_vramTotal = s.vramTotalGB >= 0.f ? s.vramTotalGB : LhwmReadOr(g_lhwmGpuVramTotalPath, g_vramTotal * 1024.0f) / 1024.0f;
+    g_gpuPower  = s.powerW      >= 0.f ? s.powerW      : LhwmReadOr(g_lhwmGpuPowerPath, g_gpuPower);
+    g_gpuFanRpm = s.fanRpm      >= 0.f ? s.fanRpm      : LhwmReadOr(g_lhwmGpuFanPath, g_gpuFanRpm);
+}
+
+// The GPU to monitor: saved name first (stable across driver / enumeration order changes),
+// else the index saved by v1.x, which pointed into LibreHardwareMonitor's name-sorted list.
+static int ResolveSelectedGpu()
+{
+    if (g_gpuCount <= 0) return 0;
+    const int saved = g_Config.selectedGpu;
+    if (g_Config.selectedGpuName[0]) {
+        if (saved >= 0 && saved < g_gpuCount && strcmp(g_gpuList[saved].name, g_Config.selectedGpuName) == 0)
+            return saved;  // keeps the right one of two identical GPUs
+        for (int i = 0; i < g_gpuCount; i++)
+            if (strcmp(g_gpuList[i].name, g_Config.selectedGpuName) == 0) return i;
+        return 0;
+    }
+    std::vector<int> byName(g_gpuCount);
+    for (int i = 0; i < g_gpuCount; i++) byName[i] = i;
+    std::stable_sort(byName.begin(), byName.end(),
+                     [](int a, int b) { return strcmp(g_gpuList[a].name, g_gpuList[b].name) < 0; });
+    return (saved >= 0 && saved < g_gpuCount) ? byName[saved] : 0;
+}
+
+static void ApplySelectedGpu(int index)
 {
     if (index < 0 || index >= g_gpuCount) return;
-    
+
     g_Config.selectedGpu = index;
-    
-    // Update active sensor paths
+    snprintf(g_Config.selectedGpuName, sizeof(g_Config.selectedGpuName), "%s", g_gpuList[index].name);
+
+    // Update active LHWM sensor paths (used where native readings are unavailable)
     g_lhwmGpuTempPath = g_gpuList[index].tempPath;
     g_lhwmGpuLoadPath = g_gpuList[index].loadPath;
     g_lhwmGpuVramUsedPath = g_gpuList[index].vramUsedPath;
@@ -2457,6 +2537,92 @@ static void SelectGpu(int index)
 
     snprintf(g_gpuName, sizeof(g_gpuName), "%s", g_gpuList[index].name);
 
+    gpu::SetActiveAdapter(g_gpuList[index].nativeIndex);
+    g_gpuNative = gpu::Sample{};
+}
+
+// Switch to a different GPU by index (settings UI)
+static void SelectGpu(int index)
+{
+    if (index < 0 || index >= g_gpuCount) return;
+    ApplySelectedGpu(index);
+    ValidateFrequencyPaths();
+}
+
+// Native GPU list from DXGI — available immediately, before LibreHardwareMonitor loads.
+static void InitNativeGpus()
+{
+    if (!gpu::Init()) return;
+    const auto& adapters = gpu::Adapters();
+    for (size_t i = 0; i < adapters.size() && g_gpuCount < MAX_GPUS; i++) {
+        GpuInfo& g = g_gpuList[g_gpuCount];
+        g = GpuInfo{};
+        snprintf(g.name, sizeof(g.name), "%s", adapters[i].name.c_str());
+        g.nativeIndex = (int)i;
+        if (adapters[i].hasClock)
+            g.coreClockOpts.push_back({ "GPU Core (native)", kNativeGpuClockPath });
+        g_gpuCount++;
+    }
+    if (g_gpuCount > 0)
+        ApplySelectedGpu(ResolveSelectedGpu());
+}
+
+// Main thread: publish the LHWM scan. LHWM GPU nodes are attached to native adapters (same
+// name, else the only native adapter of the same vendor) so their sensors serve as fallbacks;
+// GPUs only LHWM knows about are added as LHWM-only entries.
+static void ApplyLhwmScan()
+{
+    LhwmScan& scan = g_lhwmScan;
+    if (scan.ok) {
+        g_lhwmCpuTempPath  = scan.cpuTempPath;
+        g_lhwmCpuPowerPath = scan.cpuPowerPath;
+        g_lhwmCpuFanPath   = scan.cpuFanPath;
+        g_cpuClockOpts     = scan.cpuClockOpts;
+
+        std::vector<bool> claimed((size_t)g_gpuCount, false);
+        for (const auto& node : scan.gpus) {
+            int target = -1;
+            for (int i = 0; i < g_gpuCount && target < 0; i++)
+                if (!claimed[i] && g_gpuList[i].nativeIndex >= 0 && strcmp(g_gpuList[i].name, node.info.name) == 0)
+                    target = i;
+            if (target < 0 && node.vendorId) {
+                int candidate = -1, matches = 0;
+                for (int i = 0; i < g_gpuCount; i++) {
+                    const int ni = g_gpuList[i].nativeIndex;
+                    if (!claimed[i] && ni >= 0 && gpu::Adapters()[ni].vendorId == node.vendorId) {
+                        candidate = i;
+                        matches++;
+                    }
+                }
+                if (matches == 1) target = candidate;
+            }
+            if (target < 0) {
+                if (g_gpuCount >= MAX_GPUS) continue;
+                g_gpuList[g_gpuCount] = node.info;
+                g_gpuList[g_gpuCount].nativeIndex = -1;
+                g_gpuCount++;
+                claimed.push_back(true);
+                continue;
+            }
+            claimed[target] = true;
+            GpuInfo& g = g_gpuList[target];
+            g.tempPath      = node.info.tempPath;
+            g.loadPath      = node.info.loadPath;
+            g.loadPathPri   = node.info.loadPathPri;
+            g.vramUsedPath  = node.info.vramUsedPath;
+            g.vramTotalPath = node.info.vramTotalPath;
+            g.vramTotalPri  = node.info.vramTotalPri;
+            g.powerPath     = node.info.powerPath;
+            g.fanPath       = node.info.fanPath;
+            for (const auto& opt : node.info.coreClockOpts)
+                g.coreClockOpts.push_back(opt);
+        }
+    }
+    g_lhwmAvailable = scan.ok;
+    g_lhwmInitFinished.store(true, std::memory_order_release);
+
+    if (g_gpuCount > 0)
+        ApplySelectedGpu(ResolveSelectedGpu());
     ValidateFrequencyPaths();
 }
 
@@ -3170,16 +3336,21 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
         CleanupDeviceD3D(); return 1;
     }
 
-    // Get GPU name from DXGI adapter (fallback if LHWM doesn't provide it)
+    // Get GPU name from DXGI adapter (fallback if no GPU list is available)
     QueryGpuName();
 
     // PawnIO is required: install/update (or exit) before LHWM
     EnforcePawnIOOrExit();
+
+    // Native GPU list + telemetry (NVML / D3DKMT / PDH) — ready before LHWM finishes loading
+    InitNativeGpus();
     
     // LibreHardwareMonitor init can take several seconds — run it on a detached thread
-    // so the settings UI appears immediately. Poll paths once g_lhwmInitFinished is set.
+    // so the settings UI appears immediately. The main loop applies the scan (ApplyLhwmScan)
+    // and then sets g_lhwmInitFinished.
     g_lhwmAvailable = false;
     g_lhwmInitFinished.store(false, std::memory_order_relaxed);
+    g_lhwmScanReady.store(false, std::memory_order_relaxed);
     std::thread(LhwmBackgroundInitThread).detach();
     
     // Try WMI for CPU temperature as fallback (LHWM may enable CPU temp when init completes)
@@ -3244,9 +3415,13 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
             g_fontsNeedReload = false;
         }
 
+        // Latest native GPU readings (cheap copy; sampled on the gpu_native thread)
+        g_gpuNative = gpu::GetSample();
+
         static bool s_appliedLhwmCpuTempLift = false;
-        if (g_lhwmInitFinished.load(std::memory_order_acquire) && !s_appliedLhwmCpuTempLift) {
+        if (g_lhwmScanReady.load(std::memory_order_acquire) && !s_appliedLhwmCpuTempLift) {
             s_appliedLhwmCpuTempLift = true;
+            ApplyLhwmScan();
             if (g_lhwmAvailable && !g_lhwmCpuTempPath.empty())
                 g_cpuTempAvailable = true;
         }
@@ -3405,46 +3580,23 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
                     }
                     RtlCheckbox(locale::T("  GPU Usage"), &g_Config.showGpuUsage);
                     {
-                        const bool lhwmBusy = !g_lhwmInitFinished.load(std::memory_order_acquire);
-                        const bool lhwmBad = !g_lhwmAvailable || g_gpuCount == 0;
-                        if (lhwmBusy || lhwmBad)
-                            RtlCheckboxHint(locale::T("  GPU Temp"), &g_Config.showGpuTemp,
-                                            locale::T(lhwmBusy ? "(loading…)" : "(unavailable)"),
-                                            lhwmBusy ? ImVec4(.55f,.55f,.58f,1) : ImVec4(.9f,.4f,.2f,1));
-                        else
-                            RtlCheckbox(locale::T("  GPU Temp"), &g_Config.showGpuTemp);
-                    }
-                    {
-                        const bool lhwmBusy = !g_lhwmInitFinished.load(std::memory_order_acquire);
-                        const bool lhwmBad = !g_lhwmAvailable || g_gpuCount == 0 || g_lhwmGpuPowerPath.empty();
-                        if (lhwmBusy || lhwmBad)
-                            RtlCheckboxHint(locale::T("  GPU Power (W)"), &g_Config.showGpuPower,
-                                            locale::T(lhwmBusy ? "(loading…)" : "(unavailable)"),
-                                            lhwmBusy ? ImVec4(.55f,.55f,.58f,1) : ImVec4(.9f,.4f,.2f,1));
-                        else
-                            RtlCheckbox(locale::T("  GPU Power (W)"), &g_Config.showGpuPower);
-                    }
-                    {
-                        const bool lhwmBusy = !g_lhwmInitFinished.load(std::memory_order_acquire);
-                        const bool lhwmBad = !g_lhwmAvailable || g_gpuCount == 0 || g_lhwmGpuFanPath.empty();
-                        if (lhwmBusy || lhwmBad)
-                            RtlCheckboxHint(locale::T("  GPU Fan (RPM)"), &g_Config.showGpuFan,
-                                            locale::T(lhwmBusy ? "(loading…)" : "(unavailable)"),
-                                            lhwmBusy ? ImVec4(.55f,.55f,.58f,1) : ImVec4(.9f,.4f,.2f,1));
-                        else
-                            RtlCheckbox(locale::T("  GPU Fan (RPM)"), &g_Config.showGpuFan);
-                    }
-                    {
-                        const bool lhwmBusy = !g_lhwmInitFinished.load(std::memory_order_acquire);
-                        const bool lhwmBad = !g_lhwmAvailable || g_gpuCount == 0;
-                        if (lhwmBusy)
-                            RtlCheckboxHint(locale::T("  GPU VRAM Usage"), &g_Config.showVRAM,
-                                            locale::T("(loading…)"), ImVec4(.55f,.55f,.58f,1));
-                        else if (lhwmBad)
-                            RtlCheckboxHint(locale::T("  GPU VRAM Usage"), &g_Config.showVRAM,
-                                            locale::T("(unavailable)"), ImVec4(.9f,.4f,.2f,1));
-                        else
-                            RtlCheckbox(locale::T("  GPU VRAM Usage"), &g_Config.showVRAM);
+                        // GPU rows: native readings (NVML / D3DKMT / PDH) first, LHWM sensors as fallback
+                        auto gpuMetricRow = [](const char* label, bool* v, MetricState st) {
+                            if (st == METRIC_OK)
+                                RtlCheckbox(locale::T(label), v);
+                            else
+                                RtlCheckboxHint(locale::T(label), v,
+                                                locale::T(st == METRIC_LOADING ? "(loading…)" : "(unavailable)"),
+                                                st == METRIC_LOADING ? ImVec4(.55f,.55f,.58f,1) : ImVec4(.9f,.4f,.2f,1));
+                        };
+                        gpuMetricRow("  GPU Temp", &g_Config.showGpuTemp,
+                                     GpuMetricState(g_gpuNative.tempC >= 0.f, !g_lhwmGpuTempPath.empty()));
+                        gpuMetricRow("  GPU Power (W)", &g_Config.showGpuPower,
+                                     GpuMetricState(g_gpuNative.powerW >= 0.f, !g_lhwmGpuPowerPath.empty()));
+                        gpuMetricRow("  GPU Fan (RPM)", &g_Config.showGpuFan,
+                                     GpuMetricState(g_gpuNative.fanRpm >= 0.f, !g_lhwmGpuFanPath.empty()));
+                        gpuMetricRow("  GPU VRAM Usage", &g_Config.showVRAM,
+                                     GpuMetricState(g_gpuNative.vramUsedGB >= 0.f, !g_lhwmGpuVramUsedPath.empty()));
                     }
                     RtlCheckbox(locale::T("  RAM Usage"), &g_Config.showRAM);
                     RtlCheckbox(locale::T("  Show process name"), &g_Config.showProcessName);
@@ -3521,8 +3673,12 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
                                     locale::T("  No CPU clock sensors found."));
                             ImGui::Unindent();
                         }
+                    }
+                    // GPU clock: native source (NVML / D3DKMT) needs no LHWM; LHWM sensors are
+                    // added to the list once it has loaded.
+                    if (g_gpuCount > 0) {
                         RtlCheckbox(locale::T("  Show GPU core frequency"), &g_Config.showGpuCoreFreq);
-                        if (g_Config.showGpuCoreFreq && g_gpuCount > 0) {
+                        if (g_Config.showGpuCoreFreq) {
                             ImGui::Indent();
                             GpuInfo& gg = g_gpuList[g_Config.selectedGpu];
                             const char* gpPrev = locale::T("(select sensor)");
@@ -3542,7 +3698,9 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
                                 }
                                 ImGui::EndCombo();
                             }
-                            if (gg.coreClockOpts.empty())
+                            if (gg.coreClockOpts.empty() && !g_lhwmInitFinished.load(std::memory_order_acquire))
+                                ImGui::TextColored(ImVec4(.55f,.55f,.58f,1), "%s", locale::T("(loading…)"));
+                            else if (gg.coreClockOpts.empty())
                                 ImGui::TextColored(ImVec4(.85f,.45f,.35f,1), "%s",
                                     locale::T("  No GPU core clock sensors for this GPU."));
                             ImGui::Unindent();
@@ -3820,10 +3978,9 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
 
                 float gpuElapsed = std::chrono::duration<float>(now - lastGpuTime).count();
                 if (gpuElapsed >= 1.0f) {
-                    // Poll LHWM first (covers AMD, Intel, NVIDIA)
-                    if (g_lhwmAvailable) {
-                        PollLHWMStats();
-                    }
+                    // CPU sensors from LHWM; GPU from native sources with LHWM fallback
+                    PollLHWMStats();
+                    PollGpuStats();
                     lastGpuTime = now;
                     
                     // Update tray tooltip if update check completed
@@ -4182,9 +4339,9 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
                     needSep = true;
                 }
 
-                const bool wantGpuHzSt  = g_Config.showGpuCoreFreq && g_Config.gpuCoreFreqPath[0] && g_lhwmAvailable;
-                const bool wantGpuPwrSt = g_Config.showGpuPower && !g_lhwmGpuPowerPath.empty() && g_lhwmAvailable;
-                const bool wantGpuFanSt = g_Config.showGpuFan && !g_lhwmGpuFanPath.empty() && g_lhwmAvailable;
+                const bool wantGpuHzSt  = g_Config.showGpuCoreFreq && GpuClockAvailable();
+                const bool wantGpuPwrSt = g_Config.showGpuPower && GpuPowerAvailable();
+                const bool wantGpuFanSt = g_Config.showGpuFan && GpuFanAvailable();
                 if (g_Config.showGpuUsage || g_Config.showGpuTemp || wantGpuHzSt || wantGpuPwrSt || wantGpuFanSt) {
                     if (needSep) {
                         ImGui::SameLine(0, hs);
@@ -4193,7 +4350,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
                     }
                     float dispGpuLoad = g_gpuUsage;
                     float dispGpuTemp = g_gpuTemp;
-                    bool hasGpuData = g_lhwmAvailable && g_gpuCount > 0;
+                    bool hasGpuData = GpuStatsAvailable();
                     ImGui::TextColored(OvColV(labGpu), "%s", locale::T("GPU"));
                     ImGui::SameLine(0, hsTight);
                     if (hasGpuData) {
@@ -4365,11 +4522,11 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
                 // GPU stats via LHWM
                 {
                     const bool wantGpuHzHz =
-                        g_Config.showGpuCoreFreq && g_Config.gpuCoreFreqPath[0] && g_lhwmAvailable;
+                        g_Config.showGpuCoreFreq && GpuClockAvailable();
                     const bool wantGpuPwrHz =
-                        g_Config.showGpuPower && !g_lhwmGpuPowerPath.empty() && g_lhwmAvailable;
+                        g_Config.showGpuPower && GpuPowerAvailable();
                     const bool wantGpuFanHz =
-                        g_Config.showGpuFan && !g_lhwmGpuFanPath.empty() && g_lhwmAvailable;
+                        g_Config.showGpuFan && GpuFanAvailable();
                     if (g_Config.showGpuUsage || g_Config.showGpuTemp || wantGpuHzHz || wantGpuPwrHz || wantGpuFanHz) {
                         if (needSep) {
                             ImGui::SameLine();
@@ -4379,7 +4536,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
 
                         float dispGpuLoad = g_gpuUsage;
                         float dispGpuTemp = g_gpuTemp;
-                        bool hasGpuData = g_lhwmAvailable && g_gpuCount > 0;
+                        bool hasGpuData = GpuStatsAvailable();
 
                         if (hasGpuData) {
                             if (g_Config.showGpuUsage)
@@ -4556,13 +4713,13 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
                 // GPU stats via LHWM
                 {
                     const bool wantGpuHzV =
-                        g_Config.showGpuCoreFreq && g_Config.gpuCoreFreqPath[0] && g_lhwmAvailable;
+                        g_Config.showGpuCoreFreq && GpuClockAvailable();
                     const bool wantGpuPwrV =
-                        g_Config.showGpuPower && !g_lhwmGpuPowerPath.empty() && g_lhwmAvailable;
+                        g_Config.showGpuPower && GpuPowerAvailable();
                     const bool wantGpuFanV =
-                        g_Config.showGpuFan && !g_lhwmGpuFanPath.empty() && g_lhwmAvailable;
+                        g_Config.showGpuFan && GpuFanAvailable();
                     const bool gpuVertBlock = g_Config.showGpuUsage || g_Config.showGpuTemp || wantGpuHzV ||
-                                              (g_Config.showVRAM && g_lhwmAvailable && g_gpuCount > 0) ||
+                                              (g_Config.showVRAM && GpuStatsAvailable()) ||
                                               wantGpuPwrV || wantGpuFanV;
                     if (gpuVertBlock) {
                         if (needSep) {
@@ -4575,7 +4732,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
                         float dispGpuTemp = g_gpuTemp;
                         float dispVramUsed = g_vramUsed;
                         float dispVramTotal = g_vramTotal;
-                        bool hasGpuData = g_lhwmAvailable && g_gpuCount > 0;
+                        bool hasGpuData = GpuStatsAvailable();
 
                         if (hasGpuData) {
                             if (g_Config.showGpuUsage)
@@ -4668,6 +4825,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
     UnregisterClass("FPSOverlay", g_hInstance);
     ShutdownWMI();
     ShutdownCpuUsage();
+    gpu::Shutdown();
 
     return 0;
 }
