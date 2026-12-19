@@ -23,6 +23,8 @@ void UpdateTrayTooltip();
 void ShutdownBackends();
 void InitBackends();
 void SetClickThrough(bool enable);  // toggle click-through on the overlay window
+// Moves the overlay back to the top of the topmost band (see window.cpp).
+void BringOverlayToTop();
 void SwitchToOverlay();
 void SwitchToConfig();
 

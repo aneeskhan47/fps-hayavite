@@ -726,10 +726,28 @@ void RunOverlayFrame()
     static bool wasVisible = true;
     if (g_OvlVisible != wasVisible) {
         ShowWindow(g_hwnd, g_OvlVisible ? SW_SHOWNA : SW_HIDE);
+        if (g_OvlVisible) BringOverlayToTop();
         wasVisible = g_OvlVisible;
     }
 
     if (!g_OvlVisible) { Sleep(50); return; }
+
+    // ── Stay above the game ──
+    // Re-assert topmost whenever another window comes to the foreground (a game being started
+    // or switched back to) and every 2 s as a fallback (games that re-raise themselves).
+    {
+        static HWND lastForeground = nullptr;
+        static ULONGLONG lastRaise = 0;
+        static bool wasShown = false;
+        const HWND fg = GetForegroundWindow();
+        const ULONGLONG nowMs = GetTickCount64();
+        if (!wasShown || fg != lastForeground || nowMs - lastRaise >= 2000) {
+            if (fg != g_hwnd) BringOverlayToTop();
+            lastForeground = fg;
+            lastRaise = nowMs;
+        }
+        wasShown = true;
+    }
 
     // ── Tracked process, CPU / GPU / RAM readings ──
     UpdateLiveStats();

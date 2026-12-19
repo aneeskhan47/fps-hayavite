@@ -140,6 +140,17 @@ void SetClickThrough(bool enable)
     SetWindowLongPtr(g_hwnd, GWL_EXSTYLE, style);
 }
 
+// WS_EX_TOPMOST only orders the overlay above the other topmost windows at the moment it is
+// shown. Many borderless games make their own window topmost, and activating a topmost window
+// moves it to the top of that band, so a game started before the overlay (or simply switched
+// back to) ends up covering it. Re-asserting HWND_TOPMOST puts the overlay back on top.
+void BringOverlayToTop()
+{
+    if (!g_hwnd) return;
+    SetWindowPos(g_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
+}
+
 void SwitchToOverlay()
 {
     ShutdownBackends();
