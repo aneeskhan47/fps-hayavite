@@ -33,7 +33,8 @@ A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while
 
 ## Features
 
-- **FPS** — Real in-game framerate via Windows **ETW**, analysed with Intel **PresentMon**'s PresentData library (DirectX 9–12, OpenGL, Vulkan)
+- **FPS** — Real in-game framerate captured with Intel **PresentMon**'s PresentData library (DirectX 9–12, OpenGL, Vulkan)
+- **Frame time & lows** — Optional **frame time (ms)**, **1% / 0.1% low FPS** (99th / 99.9th percentile frame time over the last 5–120 s, resettable with a hotkey) and a **frame time graph**
 - **CPU** — Usage, temperature, optional **power draw (W)**, optional **fan speed (RPM)**, and optional **clock (MHz)** with a minimal sparkline; pick the LHWM clock sensor in settings
 - **GPU** — Usage, temperature, optional **power draw (W)**, and optional **fan speed (RPM)** (NVIDIA, AMD, Intel) read natively through **NVML**, **D3DKMT** and **PDH** (the same counters Task Manager uses), with **LibreHardwareMonitor** as fallback
 - **GPU core clock** — Optional **core frequency (MHz)** with a minimal sparkline; pick the native clock or an LHWM clock sensor for the **selected GPU**
@@ -46,7 +47,7 @@ A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while
 - **Position & opacity** — Corners or drag-to-place; opacity for the overlay
 - **Persistent settings** — Saved next to the executable (`config.ini`)
 - **Fully click-through** — Does not steal mouse focus from games
-- **Custom hotkeys** — Toggle visibility and exit (default: **Insert** and **End**)
+- **Custom hotkeys** — Toggle visibility and exit (default: **Insert** and **End**), optional reset of the FPS lows
 - **System tray** — Minimized when running in the background
 - **CTRL + drag / CTRL + right-click menu** — Move the overlay or open hide / settings / exit without affecting other apps
 - **Localization With RTL Support** — Supports 16 languages with RTL support for Arabic, Persian, Urdu, and other RTL languages.

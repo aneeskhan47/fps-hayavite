@@ -3,6 +3,7 @@
 #include "app/app.h"
 #include "app/window.h"
 #include "app/update_checker.h"
+#include "config/config.h"
 #include "fps/fps_tracker.h"
 #include "stats/cpu_usage.h"
 #include "stats/sensors.h"
@@ -12,27 +13,34 @@
 #include <chrono>
 
 DWORD g_lastTargetPid = 0;
-bool  g_etwAvailable = false;
+bool  g_fpsCaptureRunning = false;
 char  g_targetProcessName[768] = "";
 float g_cpuUsage = 0.0f;
 float g_ramUsed  = 0.0f;
 float g_ramTotal = 1.0f;
+fps::FrameStats g_frameStats;
+std::vector<float> g_frameTimes;
 
 using Clock = std::chrono::high_resolution_clock;
 static Clock::time_point lastCpuTime;
 static Clock::time_point lastGpuTime;
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Game FPS capture — PresentMon PresentData over ETW (see src/fps/fps_tracker.*)
+// Game frame capture — PresentMon PresentData (see src/fps/fps_tracker.*)
 // ═══════════════════════════════════════════════════════════════════════════
-bool StartEtwSession()
+bool StartFpsCapture()
 {
-    return fps::Start();
+    fps::SetLowsWindowSeconds(g_Config.lowsWindowSec);
+    g_fpsCaptureRunning = fps::Start();
+    return g_fpsCaptureRunning;
 }
 
-void StopEtwSession()
+void StopFpsCapture()
 {
     fps::Stop();
+    g_fpsCaptureRunning = false;
+    g_frameStats = {};
+    g_frameTimes.clear();
 }
 
 void InitLiveStats()
@@ -76,6 +84,10 @@ void UpdateLiveStats()
             g_lastTargetPid = 0;
         }
     }
+
+    // ── Game frame statistics (computed on the capture thread) ──
+    g_frameStats = fps::GetStats();
+    if (g_Config.showFrameGraph) fps::GetFrameTimeHistory(g_frameTimes);
 
     // ── Periodic metrics (once/sec) ──
     // Skip ALL stats reading while dragging for maximum smoothness (values stay cached)

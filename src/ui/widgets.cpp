@@ -164,7 +164,7 @@ void ReleaseHeaderIconTextures()
 }
 
 // ── Hotkey listener state ──
-int  g_listeningFor = 0;   // 0=none, 1=toggle, 2=exit
+int  g_listeningFor = 0;   // 0=none, 1=toggle, 2=exit, 3=reset FPS stats
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Utility: key name from VK code
@@ -504,18 +504,23 @@ void RtlLabeledValue(const char* labelKey, const char* valueUtf8)
     ImGui::PopTextWrapPos();
 }
 
-void DrawHotkeyRow(const char* labelKey, int listenSlot, int& keyVk)
+void DrawHotkeyRow(const char* labelKey, int listenSlot, int& keyVk, bool clearable)
 {
     const char* label = locale::T(labelKey);
     const bool listening = (g_listeningFor == listenSlot);
     const char* listenHint = locale::T("Press any key...  ");
-    const char* changeLbl = (listenSlot == 1) ? locale::T("Change##1") : locale::T("Change##2");
-    const char* cancelLbl = (listenSlot == 1) ? locale::T("Cancel##1") : locale::T("Cancel##2");
-    const char* keyName = listening ? listenHint : GetKeyName(keyVk);
+    // Button IDs are made unique by PushID(listenSlot); the ##1 / ##2 suffixes are kept so the
+    // existing translations still match.
+    const char* changeLbl = (listenSlot == 2) ? locale::T("Change##2") : locale::T("Change##1");
+    const char* cancelLbl = (listenSlot == 2) ? locale::T("Cancel##2") : locale::T("Cancel##1");
+    const char* clearLbl = locale::T("Clear");
+    const char* keyName = listening ? listenHint : (keyVk == 0 ? locale::T("(not set)") : GetKeyName(keyVk));
+    const bool showClear = clearable && !listening && keyVk != 0;
 
+    ImGui::PushID(listenSlot);
     if (!locale::IsRtl()) {
         ImGui::Text("%s", label);
-        ImGui::SameLine(90);
+        ImGui::SameLine(130);
         if (listening) {
             ImGui::TextColored(ImVec4(1, .8f, .2f, 1), "%s", listenHint);
             ImGui::SameLine();
@@ -524,7 +529,12 @@ void DrawHotkeyRow(const char* labelKey, int listenSlot, int& keyVk)
             ImGui::Text("%s", keyName);
             ImGui::SameLine();
             if (ImGui::SmallButton(changeLbl)) g_listeningFor = listenSlot;
+            if (showClear) {
+                ImGui::SameLine();
+                if (ImGui::SmallButton(clearLbl)) keyVk = 0;
+            }
         }
+        ImGui::PopID();
         return;
     }
 
@@ -534,9 +544,14 @@ void DrawHotkeyRow(const char* labelKey, int listenSlot, int& keyVk)
     const float labelW = ImGui::CalcTextSize(label).x;
     const float keyW = ImGui::CalcTextSize(keyName).x;
     const float btnW = ImGui::CalcTextSize(btnLbl).x + ImGui::GetStyle().FramePadding.x * 2.f;
-    RtlAlignNext(btnW + gap + keyW + gap + labelW);
+    const float clearW = showClear ? ImGui::CalcTextSize(clearLbl).x + ImGui::GetStyle().FramePadding.x * 2.f + gap : 0.f;
+    RtlAlignNext(clearW + btnW + gap + keyW + gap + labelW);
 
     ImGui::BeginGroup();
+    if (showClear) {
+        if (ImGui::SmallButton(clearLbl)) keyVk = 0;
+        ImGui::SameLine(0, gap);
+    }
     if (listening) {
         if (ImGui::SmallButton(btnLbl)) g_listeningFor = 0;
         ImGui::SameLine(0, gap);
@@ -549,4 +564,5 @@ void DrawHotkeyRow(const char* labelKey, int listenSlot, int& keyVk)
     ImGui::SameLine(0, gap);
     ImGui::TextUnformatted(label);
     ImGui::EndGroup();
+    ImGui::PopID();
 }

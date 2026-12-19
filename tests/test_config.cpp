@@ -40,6 +40,11 @@ TEST_CASE(Config_SaveThenLoadRoundTrips)
     TempConfigDir tmp;
     OverlayConfig a;
     a.showFPS = false;
+    a.showFrameTime = true;
+    a.showLows = true;
+    a.showFrameGraph = true;
+    a.lowsWindowSec = 60;
+    a.resetStatsKey = VK_F9;
     a.showCpuPower = true;
     a.showTime = true;
     a.timeFormat = TIME_FORMAT_12H;
@@ -67,6 +72,11 @@ TEST_CASE(Config_SaveThenLoadRoundTrips)
     OverlayConfig b;
     LoadConfig(b);
     CHECK_EQ(b.showFPS, false);
+    CHECK_EQ(b.showFrameTime, true);
+    CHECK_EQ(b.showLows, true);
+    CHECK_EQ(b.showFrameGraph, true);
+    CHECK_EQ(b.lowsWindowSec, 60);
+    CHECK_EQ(b.resetStatsKey, VK_F9);
     CHECK_EQ(b.showCpuPower, true);
     CHECK_EQ(b.showTime, true);
     CHECK_EQ(b.timeFormat, TIME_FORMAT_12H);
@@ -142,6 +152,8 @@ TEST_CASE(Config_ClampsOutOfRangeValues)
     tmp.Set("App", "settingsTab", "99");
     tmp.Set("App", "language", "");
     tmp.Set("GPU", "selectedGpu", "-3");
+    tmp.Set("FPS", "lowsWindowSec", "1000");
+    tmp.Set("Hotkeys", "resetStatsKey", "999");
 
     OverlayConfig c;
     LoadConfig(c);
@@ -154,6 +166,8 @@ TEST_CASE(Config_ClampsOutOfRangeValues)
     CHECK_EQ(c.settingsTab, (int)SETTINGS_TAB_DISPLAY);
     CHECK_STR(c.language, "en-US");
     CHECK_EQ(c.selectedGpu, 0);
+    CHECK_EQ(c.lowsWindowSec, 120);
+    CHECK_EQ(c.resetStatsKey, 0);
 }
 
 TEST_CASE(Config_SaveKeepsPawnIORebootFlag)

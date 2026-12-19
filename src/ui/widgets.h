@@ -4,7 +4,7 @@
 
 #include "imgui.h"
 
-extern int g_listeningFor;  // hotkey being rebound: 0=none, 1=toggle, 2=exit
+extern int g_listeningFor;  // hotkey being rebound: 0=none, 1=toggle, 2=exit, 3=reset FPS stats
 
 void InitHeaderIconTextures();
 void ReleaseHeaderIconTextures();
@@ -26,4 +26,4 @@ float CalcHeaderLinkButtonsHeight();
 void  DrawHeaderExternalLinkButtonsAt(float x, float y);
 void  DrawDeveloperAttributionLine();
 void  RtlLabeledValue(const char* labelKey, const char* valueUtf8);
-void  DrawHotkeyRow(const char* labelKey, int listenSlot, int& keyVk);
+void  DrawHotkeyRow(const char* labelKey, int listenSlot, int& keyVk, bool clearable = false);

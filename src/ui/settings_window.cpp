@@ -4,6 +4,7 @@
 #include "app/update_checker.h"
 #include "app/window.h"
 #include "config/config.h"
+#include "fps/fps_tracker.h"
 #include "locale/locale.h"
 #include "stats/live_stats.h"
 #include "stats/sensors.h"
@@ -39,6 +40,7 @@ void RunSettingsFrame()
                 if (GetAsyncKeyState(vk) & 1) {
                     if (g_listeningFor == 1) g_Config.toggleKey = vk;
                     if (g_listeningFor == 2) g_Config.exitKey   = vk;
+                    if (g_listeningFor == 3) g_Config.resetStatsKey = vk;
                     g_listeningFor = 0;
                     break;
                 }
@@ -147,7 +149,32 @@ void RunSettingsFrame()
                                 locale::T("(needs admin!)"), ImVec4(.9f,.4f,.2f,1));
             else
                 RtlCheckbox(locale::T("  FPS Counter (game)"), &g_Config.showFPS);
-            RtlCheckbox(locale::T("  CPU Usage"), &g_Config.showCpuUsage);
+            if (g_Config.showFPS) {
+                ImGui::Indent(16.f);
+                RtlCheckbox(locale::T("  Frame time (ms)"), &g_Config.showFrameTime);
+                if (ImGui::IsItemHovered())
+                    TooltipWrapped(locale::T("Average time between frames over the last quarter second."));
+                RtlCheckbox(locale::T("  1% / 0.1% low FPS"), &g_Config.showLows);
+                if (ImGui::IsItemHovered())
+                    TooltipWrapped(locale::T(
+                        "FPS of the slowest 1% and 0.1% of frames (99th / 99.9th percentile frame time),\n"
+                        "the same definition PresentMon uses. Low values compared to the average FPS mean stutter."));
+                if (g_Config.showLows) {
+                    ImGui::Indent(16.f);
+                    ImGui::SetNextItemWidth(-1);
+                    ImGui::SliderInt("##lowswin", &g_Config.lowsWindowSec, 5, 120, locale::T("Last %d s"));
+                    if (ImGui::IsItemDeactivatedAfterEdit())
+                        fps::SetLowsWindowSeconds(g_Config.lowsWindowSec);
+                    if (ImGui::IsItemHovered())
+                        TooltipWrapped(locale::T("How many seconds of frames the lows are computed over.\n"
+                                                 "A reset hotkey can be set on the Hotkeys page."));
+                    ImGui::Unindent(16.f);
+                }
+                RtlCheckbox(locale::T("  Frame time graph"), &g_Config.showFrameGraph);
+                if (ImGui::IsItemHovered())
+                    TooltipWrapped(locale::T("Frame times of the last few seconds; spikes are stutters."));
+                ImGui::Unindent(16.f);
+            }            RtlCheckbox(locale::T("  CPU Usage"), &g_Config.showCpuUsage);
             RtlCheckbox(locale::T("  CPU Temp"), &g_Config.showCpuTemp);
             {
                 const bool lhwmBusy = !g_lhwmInitFinished.load(std::memory_order_acquire);
@@ -385,6 +412,8 @@ void RunSettingsFrame()
             ImGui::Spacing();
             DrawHotkeyRow("Toggle:", 1, g_Config.toggleKey);
             DrawHotkeyRow("Exit:", 2, g_Config.exitKey);
+            DrawHotkeyRow("Reset lows:", 3, g_Config.resetStatsKey, true);
+            RtlMutedText(locale::T("Reset lows clears the 1% / 0.1% low history (e.g. after a loading screen)."));
         }
         else if (g_Config.settingsTab == SETTINGS_TAB_STARTUP) {
             RtlSectionTitle(locale::T("STARTUP"));

@@ -13,6 +13,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <vector>
 
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -35,7 +36,57 @@ struct OverlayLayoutCtx {
     float cpuUsage;
     float ramUsed;
     float ramTotal;
+    const fps::FrameStats* frames;  // FPS, frame time, 1% / 0.1% lows
 };
+
+static bool HaveFrames(const OverlayLayoutCtx& c)
+{
+    return g_fpsCaptureRunning && c.frames->fps > 0.f;
+}
+
+static ImVec4 FpsTierCol(float fps)
+{
+    if (fps >= 60.f) return ImVec4(.18f, .94f, .45f, 1.f);
+    if (fps >= 30.f) return ImVec4(1.f, .85f, .15f, 1.f);
+    return ImVec4(1.f, .25f, .25f, 1.f);
+}
+
+static const ImVec4 kFrameTextCol(.70f, .70f, .75f, 1.f);
+static const ImVec4 kNoValueCol(.50f, .50f, .55f, 1.f);
+
+// Frame time graph (ms, newest on the right). The scale follows the slowest recent frame so
+// stutter spikes stand out; a flat line means even frame pacing.
+static void DrawFrameTimeGraph(const char* id, ImVec2 size)
+{
+    const std::vector<float>& ft = g_frameTimes;
+    float maxMs = 0.f;
+    for (float v : ft) if (v > maxMs) maxMs = v;
+    const float scaleMax = maxMs > 0.f ? maxMs * 1.15f : 33.4f;
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(3.f, 2.f));
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.f, 0.f, 0.f, 0.25f * g_Config.textOpacity / 100.f));
+    ImGui::PushStyleColor(ImGuiCol_PlotLines, OvColV(ImVec4(0.33f, 0.82f, 0.52f, 1.f)));
+    const float dummy = 0.f;
+    ImGui::PlotLines(id, ft.empty() ? &dummy : ft.data(), ft.empty() ? 1 : (int)ft.size(), 0,
+                     nullptr, 0.f, scaleMax, size);
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar();
+}
+
+// "1%  97   0.1%  85" with each value in its FPS tier color; `labelCol` for the labels.
+static void DrawLowsInline(const OverlayLayoutCtx& c, const ImVec4& labelCol, float gap, const char* sep)
+{
+    const bool have = HaveFrames(c) && c.frames->low1Fps > 0.f;
+    ImGui::TextColored(OvColV(labelCol), "1%%");
+    ImGui::SameLine(0, gap);
+    if (have) ImGui::TextColored(OvColV(FpsTierCol(c.frames->low1Fps)), "%.0f", c.frames->low1Fps);
+    else      ImGui::TextColored(OvColV(kNoValueCol), "---");
+    ImGui::SameLine(0, gap);
+    if (sep && sep[0]) { ImGui::TextColored(OvColV(kNoValueCol), "%s", sep); ImGui::SameLine(0, gap); }
+    ImGui::TextColored(OvColV(labelCol), "0.1%%");
+    ImGui::SameLine(0, gap);
+    if (have) ImGui::TextColored(OvColV(FpsTierCol(c.frames->low01Fps)), "%.0f", c.frames->low01Fps);
+    else      ImGui::TextColored(OvColV(kNoValueCol), "---");
+}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // STEAM-LIKE BAR (same stats as horizontal: FPS, CPU+temp, GPU+temp, VRAM/RAM, process line)
@@ -82,19 +133,30 @@ static void DrawSteamLayout(const OverlayLayoutCtx& c)
 
     bool needSep = false;
 
-    auto FpsTierCol = [](float fps) -> ImVec4 {
-        if (fps >= 60.f) return ImVec4(.18f, .94f, .45f, 1.f);
-        if (fps >= 30.f) return ImVec4(1.f, .85f, .15f, 1.f);
-        return ImVec4(1.f, .25f, .25f, 1.f);
-    };
-
     if (g_Config.showFPS) {
         ImGui::TextColored(OvColV(labFps), "%s", locale::T("FPS"));
         ImGui::SameLine(0, hsTight);
-        if (g_etwAvailable && gameFps > 0)
+        if (HaveFrames(c))
             ImGui::TextColored(OvColV(FpsTierCol(gameFps)), "%.0f", gameFps);
         else
-            ImGui::TextColored(OvColV(ImVec4(.50f, .50f, .55f, 1.f)), "---");
+            ImGui::TextColored(OvColV(kNoValueCol), "---");
+        if (g_Config.showFrameTime) {
+            ImGui::SameLine(0, hs);
+            ImGui::TextColored(OvColV(labFps), "FT");
+            ImGui::SameLine(0, hsTight);
+            if (HaveFrames(c))
+                ImGui::TextColored(OvColV(kFrameTextCol), "%.1fms", c.frames->frameTimeMs);
+            else
+                ImGui::TextColored(OvColV(kNoValueCol), "---");
+        }
+        if (g_Config.showLows) {
+            ImGui::SameLine(0, hs);
+            DrawLowsInline(c, labFps, hsTight, nullptr);
+        }
+        if (g_Config.showFrameGraph) {
+            ImGui::SameLine(0, hs);
+            DrawFrameTimeGraph("##st_ft", ImVec2(60.f * ss, lineH - 4.f * ss));
+        }
         needSep = true;
     }
 
@@ -282,13 +344,26 @@ static void DrawHorizontalLayout(const OverlayLayoutCtx& c)
     
     // FPS
     if (g_Config.showFPS) {
-        if (g_etwAvailable && gameFps > 0) {
-            ImVec4 col = gameFps >= 60 ? ImVec4(.18f,.94f,.45f,1)
-                       : gameFps >= 30 ? ImVec4(1,.85f,.15f,1)
-                                       : ImVec4(1,.25f,.25f,1);
-            ImGui::TextColored(OvColV(col), "%s", locale::TF("FPS %.0f", gameFps));
+        if (HaveFrames(c)) {
+            ImGui::TextColored(OvColV(FpsTierCol(gameFps)), "%s", locale::TF("FPS %.0f", gameFps));
         } else {
             ImGui::TextColored(OvCol(.50f,.50f,.55f,1), "%s", locale::T("FPS ---"));
+        }
+        const ImVec4 lowLabel(.62f, .62f, .68f, 1.f);
+        if (g_Config.showFrameTime) {
+            ImGui::SameLine(0, 8.f * ovSc);
+            if (HaveFrames(c))
+                ImGui::TextColored(OvColV(kFrameTextCol), "%.1f ms", c.frames->frameTimeMs);
+            else
+                ImGui::TextColored(OvColV(kNoValueCol), "--- ms");
+        }
+        if (g_Config.showLows) {
+            ImGui::SameLine(0, 8.f * ovSc);
+            DrawLowsInline(c, lowLabel, 3.f * ovSc, nullptr);
+        }
+        if (g_Config.showFrameGraph) {
+            ImGui::SameLine(0, 8.f * ovSc);
+            DrawFrameTimeGraph("##hz_ft", ImVec2(70.f * ovSc, ImGui::GetTextLineHeight()));
         }
         needSep = true;
     }
@@ -464,13 +539,22 @@ static void DrawVerticalLayout(const OverlayLayoutCtx& c)
 
     // FPS
     if (g_Config.showFPS) {
-        if (g_etwAvailable && gameFps > 0) {
-            ImVec4 col = gameFps >= 60 ? ImVec4(.18f,.94f,.45f,1)
-                       : gameFps >= 30 ? ImVec4(1,.85f,.15f,1)
-                                       : ImVec4(1,.25f,.25f,1);
-            ImGui::TextColored(OvColV(col), "%s", locale::TF("FPS  %.0f", gameFps));
+        if (HaveFrames(c)) {
+            ImGui::TextColored(OvColV(FpsTierCol(gameFps)), "%s", locale::TF("FPS  %.0f", gameFps));
         } else {
             ImGui::TextColored(OvCol(.50f,.50f,.55f,1), "%s", locale::T("FPS  ---"));
+        }
+        if (g_Config.showFrameTime) {
+            if (HaveFrames(c))
+                ImGui::TextColored(OvColV(kFrameTextCol), "FT   %.1f ms", c.frames->frameTimeMs);
+            else
+                ImGui::TextColored(OvColV(kNoValueCol), "FT   ---");
+        }
+        if (g_Config.showLows)
+            DrawLowsInline(c, ImVec4(.82f, .82f, .88f, 1.f), 6.f * ovSc, " ");
+        if (g_Config.showFrameGraph) {
+            ImGui::Dummy(ImVec2(0, 1.f * ovSc));
+            DrawFrameTimeGraph("##v_ft", ImVec2(150.f * ovSc, 26.f * ovSc));
         }
         // Show tracked process name
         if (g_Config.showProcessName) {
@@ -635,6 +719,8 @@ void RunOverlayFrame()
         g_OvlVisible = !g_OvlVisible;
     if (GetAsyncKeyState(g_Config.exitKey) & 1)
         { g_Running = false; return; }
+    if (g_Config.resetStatsKey != 0 && (GetAsyncKeyState(g_Config.resetStatsKey) & 1))
+        fps::Reset();  // restart the 1% / 0.1% lows (e.g. after a loading screen)
 
     // ── Show/Hide window based on visibility flag ──
     static bool wasVisible = true;
@@ -651,8 +737,9 @@ void RunOverlayFrame()
     const float ramUsed  = g_ramUsed;
     const float ramTotal = g_ramTotal;
 
-    // ── Game FPS (from ETW) ──
-    float gameFps = fps::GetFps();
+    // ── Game frame statistics (PresentMon capture, refreshed in UpdateLiveStats) ──
+    const fps::FrameStats frames = g_frameStats;
+    const float gameFps = frames.fps;
 
     // ── Handle CTRL key for dragging / right-click menu ──
     // Only respond to CTRL when cursor is hovering over the overlay
@@ -870,7 +957,7 @@ void RunOverlayFrame()
         dl->AddRect(wMin, wMax, coreColor, 4.0f, 0, 1.0f);
     }
 
-    const OverlayLayoutCtx ctx = { ovSc, ctrlHeld, gameFps, cpuUsage, ramUsed, ramTotal };
+    const OverlayLayoutCtx ctx = { ovSc, ctrlHeld, gameFps, cpuUsage, ramUsed, ramTotal, &frames };
     if (g_Config.layoutStyle == LAYOUT_STEAM)
         DrawSteamLayout(ctx);
     else if (g_Config.layoutStyle == LAYOUT_HORIZONTAL)

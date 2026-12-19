@@ -1,7 +1,7 @@
 // FPS Overlay — Lightweight DirectX 11 + ImGui performance monitor
 //
 // Features:
-//   - Real game FPS via ETW using Intel PresentMon's PresentData library
+//   - Real game FPS, frame time and 1% / 0.1% lows via Intel PresentMon's PresentData library
 //     Supports: DirectX 9/10/11/12, Vulkan, OpenGL (no injection into games)
 //   - GPU stats from native sources (NVML, D3DKMT, PDH — no driver, no .NET), with
 //     LibreHardwareMonitor sensors as fallback (NVIDIA, AMD, Intel)
@@ -21,7 +21,7 @@
 //   locale/  translations and RTL shaping
 //   - System tray integration
 //
-// Requires: run as Administrator for game FPS capture (ETW needs it)
+// Requires: run as Administrator for game FPS capture (PresentMon's trace session needs it)
 
 #include <windows.h>
 #include <thread>
@@ -224,7 +224,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
 
     // ═══ Cleanup ═══
     SaveConfig(g_Config);  // Save settings before exit
-    StopEtwSession();
+    StopFpsCapture();
     if (g_Mode == MODE_OVERLAY) RemoveTrayIcon();
     ReleaseHeaderIconTextures();
     ImGui_ImplDX11_Shutdown();

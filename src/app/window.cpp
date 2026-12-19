@@ -166,8 +166,8 @@ void SwitchToOverlay()
     ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
     AddTrayIcon();
 
-    // Start ETW for real game FPS
-    g_etwAvailable = StartEtwSession();
+    // Game FPS capture (PresentMon)
+    StartFpsCapture();
 
     g_Mode       = MODE_OVERLAY;
     g_OvlVisible = true;
@@ -175,7 +175,7 @@ void SwitchToOverlay()
 
 void SwitchToConfig()
 {
-    StopEtwSession();
+    StopFpsCapture();
     RemoveTrayIcon();
     ShutdownBackends();
     DestroyWindow(g_hwnd);

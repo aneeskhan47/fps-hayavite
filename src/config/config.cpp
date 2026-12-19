@@ -147,6 +147,10 @@ void LoadConfig(OverlayConfig& cfg)
     
     // Display settings
     cfg.showFPS       = ReadIniInt("Display", "showFPS", 1) != 0;
+    cfg.showFrameTime  = ReadIniInt("FPS", "showFrameTime", 0) != 0;
+    cfg.showLows       = ReadIniInt("FPS", "showLows", 0) != 0;
+    cfg.showFrameGraph = ReadIniInt("FPS", "showFrameGraph", 0) != 0;
+    cfg.lowsWindowSec  = ReadIniInt("FPS", "lowsWindowSec", 30);
     {
         const int legacyCpu = ReadIniInt("Display", "showCPU", 1);
         int cu = ReadIniInt("Display", "showCpuUsage", -1);
@@ -223,6 +227,7 @@ void LoadConfig(OverlayConfig& cfg)
     // Hotkeys
     cfg.toggleKey     = ReadIniInt("Hotkeys", "toggleKey", VK_INSERT);
     cfg.exitKey       = ReadIniInt("Hotkeys", "exitKey", VK_END);
+    cfg.resetStatsKey = ReadIniInt("Hotkeys", "resetStatsKey", 0);
     
     // GPU selection
     cfg.selectedGpu   = ReadIniInt("GPU", "selectedGpu", 0);
@@ -243,6 +248,9 @@ void LoadConfig(OverlayConfig& cfg)
         cfg.timeFormat = TIME_FORMAT_24H;
     if (cfg.settingsTab < 0 || cfg.settingsTab >= SETTINGS_TAB_COUNT)
         cfg.settingsTab = SETTINGS_TAB_DISPLAY;
+    if (cfg.lowsWindowSec < 5) cfg.lowsWindowSec = 5;
+    if (cfg.lowsWindowSec > 120) cfg.lowsWindowSec = 120;
+    if (cfg.resetStatsKey < 0 || cfg.resetStatsKey > 255) cfg.resetStatsKey = 0;
 }
 
 // Check if welcome message has been shown (separate from config)
@@ -274,6 +282,10 @@ void SaveConfig(const OverlayConfig& cfg)
 
     // Display settings
     WriteIniInt("Display", "showFPS", cfg.showFPS ? 1 : 0);
+    WriteIniInt("FPS", "showFrameTime", cfg.showFrameTime ? 1 : 0);
+    WriteIniInt("FPS", "showLows", cfg.showLows ? 1 : 0);
+    WriteIniInt("FPS", "showFrameGraph", cfg.showFrameGraph ? 1 : 0);
+    WriteIniInt("FPS", "lowsWindowSec", cfg.lowsWindowSec);
     WriteIniInt("Display", "showCpuUsage", cfg.showCpuUsage ? 1 : 0);
     WriteIniInt("Display", "showCpuTemp", cfg.showCpuTemp ? 1 : 0);
     WriteIniInt("Display", "showGpuUsage", cfg.showGpuUsage ? 1 : 0);
@@ -314,6 +326,7 @@ void SaveConfig(const OverlayConfig& cfg)
     // Hotkeys
     WriteIniInt("Hotkeys", "toggleKey", cfg.toggleKey);
     WriteIniInt("Hotkeys", "exitKey", cfg.exitKey);
+    WriteIniInt("Hotkeys", "resetStatsKey", cfg.resetStatsKey);
     
     // GPU selection
     WriteIniInt("GPU", "selectedGpu", cfg.selectedGpu);
