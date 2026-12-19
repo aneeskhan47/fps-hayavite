@@ -76,10 +76,10 @@ void CheckForUpdatesAsync()
         if (ExtractJsonStringField(response, "tag_name", latestTag)) {
             snprintf(g_latestVersion, sizeof(g_latestVersion), "%s", latestTag.c_str());
 
-            // Compare versions (simple string comparison)
-            if (strcmp(g_latestVersion, APP_VERSION) != 0) {
+            // Only a higher release counts (a local build ahead of the latest release is not
+            // an "update").
+            if (IsNewerVersion(g_latestVersion, APP_VERSION))
                 g_updateAvailable = true;
-            }
         }
         g_updateCheckDone = true;
     }).detach();

@@ -155,3 +155,11 @@ bool ExtractJsonStringField(const std::string& json, const char* key, std::strin
     out = json.substr(start + 1, end - start - 1);
     return true;
 }
+
+bool IsNewerVersion(const char* candidate, const char* current)
+{
+    DWORD cMS = 0, cLS = 0, curMS = 0, curLS = 0;
+    if (!ParseDisplayVersionToQuad(candidate, &cMS, &cLS)) return false;
+    if (!ParseDisplayVersionToQuad(current, &curMS, &curLS)) return false;
+    return CompareFileVersionQuad(cMS, cLS, curMS, curLS) > 0;
+}

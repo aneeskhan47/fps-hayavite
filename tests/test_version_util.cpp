@@ -143,3 +143,15 @@ TEST_CASE(ExtractJsonStringField_ReadsReleaseTag)
     CHECK(!ExtractJsonStringField("{\"message\":\"Not Found\"}", "tag_name", tag));
     CHECK(!ExtractJsonStringField("", "tag_name", tag));
 }
+
+TEST_CASE(IsNewerVersion_ComparesNumerically)
+{
+    CHECK(IsNewerVersion("v2.1.0", "v2.0.0"));
+    CHECK(IsNewerVersion("v2.0.10", "v2.0.9"));     // not a string comparison
+    CHECK(IsNewerVersion("3.0", "v2.9.9"));
+    CHECK(!IsNewerVersion("v1.8.0", "v2.0.0"));     // local build ahead of the latest release
+    CHECK(!IsNewerVersion("v2.0.0", "v2.0.0"));
+    CHECK(!IsNewerVersion("v2.0", "v2.0.0"));
+    CHECK(!IsNewerVersion("nightly", "v2.0.0"));    // unparsable tag: no update
+    CHECK(!IsNewerVersion("", "v2.0.0"));
+}

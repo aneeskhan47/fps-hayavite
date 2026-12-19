@@ -17,6 +17,10 @@ bool ParseDisplayVersionToQuad(const char* s, DWORD* verMS, DWORD* verLS);
 // -1 / 0 / 1 comparison of two version quads.
 int CompareFileVersionQuad(DWORD aMS, DWORD aLS, DWORD bMS, DWORD bLS);
 
+// True if `candidate` (e.g. a release tag "v2.1.0") is a higher version than `current`.
+// False when either cannot be parsed, so a malformed tag never reports an update.
+bool IsNewerVersion(const char* candidate, const char* current);
+
 // WMI CIM datetime ("yyyymmddHHMMSS.mmmmmm+UUU") -> UTC FILETIME, honouring the UTC offset.
 bool CimDateTimeStringToFileTimeUtc(const wchar_t* wsz, FILETIME* pft);
 
