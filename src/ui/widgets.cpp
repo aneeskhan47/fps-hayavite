@@ -228,11 +228,56 @@ void RtlSectionTitle(const char* text)
     ImGui::TextColored(col, "%s", text);
 }
 
+// Muted helper text. Wraps at the pane edge when too long for one line (translations are often
+// longer than English, and CJK text has no spaces to break on); RTL lines stay right-aligned.
 void RtlMutedText(const char* text)
 {
-    if (locale::IsRtl())
-        RtlAlignNext(ImGui::CalcTextSize(text).x);
-    ImGui::TextColored(ImVec4(.45f, .45f, .50f, 1), "%s", text);
+    const ImVec4 col(.45f, .45f, .50f, 1);
+    const float avail = ImGui::GetContentRegionAvail().x;
+    if (avail <= 1.f || ImGui::CalcTextSize(text).x <= avail) {
+        if (locale::IsRtl())
+            RtlAlignNext(ImGui::CalcTextSize(text).x);
+        ImGui::TextColored(col, "%s", text);
+        return;
+    }
+    if (!locale::IsRtl()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, col);
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + avail);
+        ImGui::TextUnformatted(text);
+        ImGui::PopTextWrapPos();
+        ImGui::PopStyleColor();
+        return;
+    }
+    // RTL: the shaped text is in visual order per line (locale::T reverses each '\n' line), so
+    // the visual start of a paragraph is its logical end. Split each paragraph where ImGui would
+    // wrap it, then draw the pieces last-first, right-aligned.
+    ImFont* font = ImGui::GetFont();
+    const float size = ImGui::GetFontSize();
+    const char* s = text;
+    const char* end = text + strlen(text);
+    const float startX = ImGui::GetCursorPosX();
+    std::vector<std::pair<const char*, const char*>> lines;
+    while (s <= end) {
+        const char* nl = static_cast<const char*>(memchr(s, '\n', (size_t)(end - s)));
+        const char* paraEnd = nl ? nl : end;
+        lines.clear();
+        for (const char* p = s; p < paraEnd;) {
+            const char* lineEnd = font->CalcWordWrapPosition(size, p, paraEnd, avail);
+            if (lineEnd <= p) lineEnd = paraEnd;  // never loop without progress
+            lines.push_back({ p, lineEnd });
+            p = lineEnd;
+            while (p < paraEnd && *p == ' ') p++;  // the break's space starts no line
+        }
+        for (auto it = lines.rbegin(); it != lines.rend(); ++it) {
+            const float w = ImGui::CalcTextSize(it->first, it->second).x;
+            ImGui::SetCursorPosX(startX + (avail > w ? avail - w : 0.f));
+            ImGui::PushStyleColor(ImGuiCol_Text, col);
+            ImGui::TextUnformatted(it->first, it->second);
+            ImGui::PopStyleColor();
+        }
+        if (!nl) break;
+        s = nl + 1;
+    }
 }
 
 // ImGui RadioButton always puts the circle on the left; for RTL put label then circle on the right.

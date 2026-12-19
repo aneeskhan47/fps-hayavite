@@ -488,20 +488,30 @@ void RunSettingsFrame()
             ImGui::Spacing(); ImGui::Spacing();
             RtlSectionTitle(locale::T("THRESHOLDS"));
             ImGui::Spacing();
-            auto rangeRow = [](const char* id, const char* labelKey, int* warn, int* crit, int lo, int hi,
-                               const char* fmtWarn, const char* fmtCrit) {
+            // Slider format such as "Warning > %d%%". ImGui fills in the number itself, so in RTL
+            // languages the format cannot go through locale::T (shaping would scramble "%d"):
+            // there it is built in visual order around the shaped word, "%d%% < <word>".
+            auto rangeFmt = [](const char* word, const char* op, const char* value) -> std::string {
+                if (!locale::IsRtl())
+                    return locale::T((std::string(word) + " " + op + " " + value).c_str());
+                return std::string(value) + " " + (op[0] == '<' ? ">" : "<") + " " + locale::T(word);
+            };
+            auto rangeRow = [&](const char* id, const char* labelKey, int* warn, int* crit, int lo, int hi,
+                                const char* firstWord, const char* secondWord, const char* op, const char* value) {
+                const std::string f1 = rangeFmt(firstWord, op, value);
+                const std::string f2 = rangeFmt(secondWord, op, value);
                 ImGui::SetNextItemWidth(-1);
-                ImGui::DragIntRange2(id, warn, crit, 0.25f, lo, hi, fmtWarn, fmtCrit, ImGuiSliderFlags_AlwaysClamp);
+                ImGui::DragIntRange2(id, warn, crit, 0.25f, lo, hi, f1.c_str(), f2.c_str(), ImGuiSliderFlags_AlwaysClamp);
                 RtlMutedText(locale::T(labelKey));
             };
             rangeRow("##thr_fps", "FPS: critical below the first value, warning below the second",
-                     &th.fpsWarn, &th.fpsGood, 1, 1000, locale::T("Critical < %d"), locale::T("Warning < %d"));
+                     &th.fpsWarn, &th.fpsGood, 1, 1000, "Critical", "Warning", "<", "%d");
             rangeRow("##thr_load", "Usage % (CPU, GPU, RAM, VRAM)",
-                     &th.loadWarn, &th.loadCritical, 1, 100, locale::T("Warning > %d%%"), locale::T("Critical > %d%%"));
+                     &th.loadWarn, &th.loadCritical, 1, 100, "Warning", "Critical", ">", "%d%%");
             rangeRow("##thr_cpu", "CPU temperature (°C)",
-                     &th.cpuTempWarn, &th.cpuTempCritical, 20, 120, locale::T("Warning > %d°"), locale::T("Critical > %d°"));
+                     &th.cpuTempWarn, &th.cpuTempCritical, 20, 120, "Warning", "Critical", ">", "%d°");
             rangeRow("##thr_gpu", "GPU temperature (°C)",
-                     &th.gpuTempWarn, &th.gpuTempCritical, 20, 120, locale::T("Warning > %d°"), locale::T("Critical > %d°"));
+                     &th.gpuTempWarn, &th.gpuTempCritical, 20, 120, "Warning", "Critical", ">", "%d°");
 
             ImGui::Spacing();
             if (ImGui::Button(locale::T("Reset colors and thresholds"), ImVec2(-1, 0)))
