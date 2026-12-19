@@ -46,7 +46,7 @@ void AddTrayIcon()
     g_nid.hIcon            = LoadIcon(g_hInstance, MAKEINTRESOURCE(1));
     if (!g_nid.hIcon)
         g_nid.hIcon        = LoadIcon(nullptr, IDI_APPLICATION);
-    lstrcpy(g_nid.szTip, locale::T("FPS Overlay"));
+    lstrcpy(g_nid.szTip, locale::T("FPS Hayavite"));
     Shell_NotifyIcon(NIM_ADD, &g_nid);
 }
 
@@ -56,9 +56,9 @@ void UpdateTrayTooltip()
 {
     if (g_updateAvailable) {
         snprintf(g_nid.szTip, sizeof(g_nid.szTip), "%s",
-                 locale::TF("FPS Overlay - Update available! (%s)", g_latestVersion));
+                 locale::TF("FPS Hayavite - Update available! (%s)", g_latestVersion));
     } else {
-        lstrcpy(g_nid.szTip, locale::T("FPS Overlay"));
+        lstrcpy(g_nid.szTip, locale::T("FPS Hayavite"));
     }
     Shell_NotifyIcon(NIM_MODIFY, &g_nid);
 }
@@ -195,7 +195,7 @@ void SwitchToOverlay()
     
     g_hwnd = CreateWindowEx(
         exStyle,
-        "FPSOverlay", "FPS Overlay", WS_POPUP,
+        "FPSHayavite", "FPS Hayavite", WS_POPUP,
         wa.left, wa.top, w, h, nullptr, nullptr, g_hInstance, nullptr);
 
     SetLayeredWindowAttributes(g_hwnd, RGB(0,0,0), 255, LWA_ALPHA);
@@ -221,7 +221,7 @@ void SwitchToConfig()
 
     int cx, cy, cw, ch;
     GetSettingsWindowRect(&cx, &cy, &cw, &ch);
-    g_hwnd = CreateWindowEx(0, "FPSOverlay", "FPS Overlay",
+    g_hwnd = CreateWindowEx(0, "FPSHayavite", "FPS Hayavite",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_THICKFRAME,
         cx, cy, cw, ch, nullptr, nullptr, g_hInstance, nullptr);
 

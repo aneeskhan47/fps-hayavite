@@ -20,7 +20,7 @@
 namespace fps {
 namespace {
 
-constexpr wchar_t kSessionName[] = L"FPSOverlay_PresentMon";
+constexpr wchar_t kSessionName[] = L"FPSHayavite_PresentMon";
 
 // FPS window, frame-time averaging window, how long a silent target keeps its values, and
 // how many frame times the graph shows.
@@ -54,7 +54,7 @@ void Publish(const FrameStats& s, const std::vector<float>* graph)
 
 void AnalysisLoop()
 {
-    SetThreadDescription(GetCurrentThread(), L"FPSOverlay FPS analysis");
+    SetThreadDescription(GetCurrentThread(), L"FPSHayavite FPS analysis");
 
     const double qpcFreq = (double)g_session->mTimestampFrequency.QuadPart;
     const uint64_t fpsWindowTicks = (uint64_t)(kFpsWindowSeconds * qpcFreq);
@@ -158,7 +158,7 @@ bool Start()
 
     const TRACEHANDLE traceHandle = g_session->mTraceHandle;
     g_traceThread = std::thread([traceHandle]() {
-        SetThreadDescription(GetCurrentThread(), L"FPSOverlay trace consumer");
+        SetThreadDescription(GetCurrentThread(), L"FPSHayavite trace consumer");
         TRACEHANDLE h = traceHandle;
         ProcessTrace(&h, 1, nullptr, nullptr);  // returns once the session is closed
     });

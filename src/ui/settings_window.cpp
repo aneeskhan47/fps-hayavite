@@ -71,7 +71,7 @@ void RunSettingsFrame()
     if (rtl) {
         DrawHeaderExternalLinkButtonsAt(ImGui::GetWindowContentRegionMin().x, headerY);
         ImGui::SetWindowFontScale(1.4f);
-        const char* title = locale::T("FPS Overlay");
+        const char* title = locale::T("FPS Hayavite");
         const float titleW = ImGui::CalcTextSize(title).x;
         ImGui::SetWindowFontScale(1.0f);
         const float verW = ImGui::CalcTextSize(APP_VERSION).x + ImGui::CalcTextSize(" ").x;
@@ -84,7 +84,7 @@ void RunSettingsFrame()
         titleRowBottom = ImGui::GetCursorPosY();
     } else {
         ImGui::SetWindowFontScale(1.4f);
-        ImGui::TextColored(ImVec4(.35f,.78f,1,1), "%s", locale::T("FPS Overlay"));
+        ImGui::TextColored(ImVec4(.35f,.78f,1,1), "%s", locale::T("FPS Hayavite"));
         ImGui::SetWindowFontScale(1.0f);
         ImGui::SameLine(); ImGui::TextColored(ImVec4(.45f,.45f,.5f,1), " %s", APP_VERSION);
         titleRowBottom = ImGui::GetCursorPosY();

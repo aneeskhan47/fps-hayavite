@@ -114,7 +114,7 @@ static bool GetBundledPawnIOSetupVersion(DWORD* verMS, DWORD* verLS)
     char tempFile[MAX_PATH];
     if (GetTempPathA(MAX_PATH, tempPath) == 0)
         return false;
-    snprintf(tempFile, MAX_PATH, "%sFPSOverlay_PawnIO_setup_%llu.exe", tempPath,
+    snprintf(tempFile, MAX_PATH, "%sFPSHayavite_PawnIO_setup_%llu.exe", tempPath,
              (unsigned long long)GetTickCount64());
     if (!WriteEmbeddedPawnIOSetupToPath(tempFile))
         return false;
@@ -367,16 +367,16 @@ static void ForceShowPawnIORestartRequiredDialogThenExit(const char* situationLe
     const std::wstring tail = locale::ToWide(locale::DialogBody(
         "restart_required",
         "Important: save your work in other apps before restarting. Unsaved data may be lost.\n\n"
-        "A full system restart is required before FPS Overlay can run.\n\n"
-        "Yes \xE2\x80\x94 restart this PC now (FPS Overlay will close first)\n"
-        "No \xE2\x80\x94 restart later (FPS Overlay will close; use Start \xE2\x86\x92 Power \xE2\x86\x92 Restart when ready)\n\n"));
+        "A full system restart is required before FPS Hayavite can run.\n\n"
+        "Yes \xE2\x80\x94 restart this PC now (FPS Hayavite will close first)\n"
+        "No \xE2\x80\x94 restart later (FPS Hayavite will close; use Start \xE2\x86\x92 Power \xE2\x86\x92 Restart when ready)\n\n"));
 
     wchar_t body[2048];
     _snwprintf_s(body, _TRUNCATE, L"%s\n\n%s", lead.c_str(), tail.c_str());
 
     const int r = MessageBoxW(
         nullptr, body,
-        locale::ToWide(locale::DialogTitle("restart_required", "FPS Overlay \xE2\x80\x94 Restart required")).c_str(),
+        locale::ToWide(locale::DialogTitle("restart_required", "FPS Hayavite \xE2\x80\x94 Restart required")).c_str(),
         kMb);
 
     if (r == IDYES) {
@@ -389,8 +389,8 @@ static void ForceShowPawnIORestartRequiredDialogThenExit(const char* situationLe
                     locale::ToWide(locale::DialogBody(
                         "restart_failed",
                         "Could not start an automatic restart. Please restart your PC manually "
-                        "(Start \xE2\x86\x92 Power \xE2\x86\x92 Restart), then start FPS Overlay again.")).c_str(),
-                    locale::ToWide(locale::DialogTitle("restart_failed", "FPS Overlay")).c_str(),
+                        "(Start \xE2\x86\x92 Power \xE2\x86\x92 Restart), then start FPS Hayavite again.")).c_str(),
+                    locale::ToWide(locale::DialogTitle("restart_failed", "FPS Hayavite")).c_str(),
                     MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND | MB_SYSTEMMODAL);
     }
     ExitProcess(0);
@@ -423,11 +423,11 @@ static void CheckPawnIORebootGateOrExit()
     if (!ReadPawnIOInstallMarkerFileTime(&marker)) {
         ForceShowPawnIORestartRequiredDialogThenExit(
             "restart_marker_invalid",
-            "FPS Overlay is waiting for a system restart after PawnIO was installed or updated, "
+            "FPS Hayavite is waiting for a system restart after PawnIO was installed or updated, "
             "but the restart marker in config.ini is missing or invalid.\n\n"
             "If this persists after restarting Windows, delete PawnIORequiresReboot and "
             "PawnIOInstallUtcHex under [App] in config.ini and delete fpsoverlay-pawnio-reboot.state "
-            "next to overlay.exe.");
+            "next to FPSHayavite.exe.");
         return;
     }
 
@@ -448,14 +448,14 @@ static void CheckPawnIORebootGateOrExit()
     if (!haveBootApprox && !haveBootWmi) {
         ForceShowPawnIORestartRequiredDialogThenExit(
             "cannot_verify_boot",
-            "FPS Overlay cannot verify that this PC has restarted since PawnIO was installed or updated "
+            "FPS Hayavite cannot verify that this PC has restarted since PawnIO was installed or updated "
             "(Windows could not report the last boot time). A full restart is still required.");
         return;
     }
 
     ForceShowPawnIORestartRequiredDialogThenExit(
         "must_restart_windows",
-        "You must restart Windows before using FPS Overlay.\n\n"
+        "You must restart Windows before using FPS Hayavite.\n\n"
         "PawnIO was installed or updated earlier, and this session has not completed a full system restart yet.");
 }
 
@@ -474,7 +474,7 @@ static bool ExtractAndRunPawnIOSetup()
     char tempFile[MAX_PATH];
     if (GetTempPathA(MAX_PATH, tempPath) == 0)
         return false;
-    snprintf(tempFile, MAX_PATH, "%sFPSOverlay_PawnIO_setup_run_%llu.exe", tempPath,
+    snprintf(tempFile, MAX_PATH, "%sFPSHayavite_PawnIO_setup_run_%llu.exe", tempPath,
              (unsigned long long)GetTickCount64());
     if (!WriteEmbeddedPawnIOSetupToPath(tempFile))
         return false;
@@ -534,13 +534,13 @@ void EnforcePawnIOOrExit()
                 nullptr,
                 locale::ToWide(locale::DialogBody(
                     "pawnio_required",
-                    "The PawnIO driver is required for FPS Overlay.\n\n"
+                    "The PawnIO driver is required for FPS Hayavite.\n\n"
                     "LibreHardwareMonitor uses it for CPU and GPU temperatures. "
                     "The app cannot continue without it.\n\n"
                     "Click OK to install PawnIO.\n"
                     "Click Cancel to exit.")).c_str(),
                 locale::ToWide(locale::DialogTitle(
-                    "pawnio_required", "FPS Overlay \xE2\x80\x94 PawnIO required")).c_str(),
+                    "pawnio_required", "FPS Hayavite \xE2\x80\x94 PawnIO required")).c_str(),
                 MB_OKCANCEL | MB_ICONWARNING | MB_TOPMOST);
             if (r != IDOK)
                 ExitProcess(1);
@@ -552,7 +552,7 @@ void EnforcePawnIOOrExit()
                         "(for example, an existing PawnIO build must be removed first).\n\n"
                         "Uninstall PawnIO from Windows Settings \xE2\x86\x92 Apps \xE2\x86\x92 Installed apps, "
                         "then click OK again here.")).c_str(),
-                    locale::ToWide(locale::DialogTitle("pawnio_install_failed", "FPS Overlay")).c_str(),
+                    locale::ToWide(locale::DialogTitle("pawnio_install_failed", "FPS Hayavite")).c_str(),
                     MB_OK | MB_ICONERROR | MB_TOPMOST);
                 continue;
             }
@@ -560,10 +560,10 @@ void EnforcePawnIOOrExit()
                 MessageBoxW(nullptr,
                     locale::ToWide(locale::DialogBody(
                         "pawnio_save_restart_failed_install",
-                        "FPS Overlay could not save the restart requirement (config.ini or "
-                        "fpsoverlay-pawnio-reboot.state next to overlay.exe). Check the folder is writable, "
+                        "FPS Hayavite could not save the restart requirement (config.ini or "
+                        "fpsoverlay-pawnio-reboot.state next to FPSHayavite.exe). Check the folder is writable, "
                         "then try installing PawnIO again.")).c_str(),
-                    locale::ToWide(locale::DialogTitle("pawnio_save_restart_failed_install", "FPS Overlay")).c_str(),
+                    locale::ToWide(locale::DialogTitle("pawnio_save_restart_failed_install", "FPS Hayavite")).c_str(),
                     MB_OK | MB_ICONERROR | MB_TOPMOST);
                 ExitProcess(1);
             }
@@ -575,13 +575,13 @@ void EnforcePawnIOOrExit()
                 nullptr,
                 locale::ToWide(locale::DialogBody(
                     "pawnio_outdated",
-                    "Your PawnIO driver is older than the version bundled with FPS Overlay.\n\n"
+                    "Your PawnIO driver is older than the version bundled with FPS Hayavite.\n\n"
                     "An outdated PawnIO can break LibreHardwareMonitor (missing or wrong temperatures). "
                     "You must update to continue.\n\n"
                     "Click OK to update now (replaces the existing install).\n"
                     "Click Cancel to exit.")).c_str(),
                 locale::ToWide(locale::DialogTitle(
-                    "pawnio_outdated", "FPS Overlay \xE2\x80\x94 PawnIO update required")).c_str(),
+                    "pawnio_outdated", "FPS Hayavite \xE2\x80\x94 PawnIO update required")).c_str(),
                 MB_OKCANCEL | MB_ICONWARNING | MB_TOPMOST);
             if (r != IDOK)
                 ExitProcess(1);
@@ -593,7 +593,7 @@ void EnforcePawnIOOrExit()
                         "(for example, the old version must be removed before installing again).\n\n"
                         "Uninstall PawnIO from Windows Settings \xE2\x86\x92 Apps \xE2\x86\x92 Installed apps, "
                         "then click OK again here.")).c_str(),
-                    locale::ToWide(locale::DialogTitle("pawnio_update_failed", "FPS Overlay")).c_str(),
+                    locale::ToWide(locale::DialogTitle("pawnio_update_failed", "FPS Hayavite")).c_str(),
                     MB_OK | MB_ICONERROR | MB_TOPMOST);
                 continue;
             }
@@ -601,10 +601,10 @@ void EnforcePawnIOOrExit()
                 MessageBoxW(nullptr,
                     locale::ToWide(locale::DialogBody(
                         "pawnio_save_restart_failed_update",
-                        "FPS Overlay could not save the restart requirement (config.ini or "
-                        "fpsoverlay-pawnio-reboot.state next to overlay.exe). Check the folder is writable, "
+                        "FPS Hayavite could not save the restart requirement (config.ini or "
+                        "fpsoverlay-pawnio-reboot.state next to FPSHayavite.exe). Check the folder is writable, "
                         "then try updating PawnIO again.")).c_str(),
-                    locale::ToWide(locale::DialogTitle("pawnio_save_restart_failed_update", "FPS Overlay")).c_str(),
+                    locale::ToWide(locale::DialogTitle("pawnio_save_restart_failed_update", "FPS Hayavite")).c_str(),
                     MB_OK | MB_ICONERROR | MB_TOPMOST);
                 ExitProcess(1);
             }

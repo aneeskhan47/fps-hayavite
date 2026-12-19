@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Generate additional FPS Overlay locale JSON files from en-US.json keys."""
+"""Generate additional FPS Hayavite locale JSON files from en-US.json keys."""
 from __future__ import annotations
 
 import json
@@ -66,7 +66,7 @@ def _fr():
             Turkish="Turc",
         ),
         "sw": {
-            "FPS Overlay": "FPS Overlay",
+            "FPS Hayavite": "FPS Hayavite",
             "View on GitHub": "Voir sur GitHub",
             "Buy me a coffee": "Offrez-moi un café",
             "Developed by aneeskhan47 & ": "Développé par aneeskhan47 & ",
@@ -184,10 +184,10 @@ def _fr():
             "Drag to move | Right-click for menu": "Glisser pour déplacer | Clic droit pour le menu",
         },
         "tray": {
-            "FPS Overlay - Update available! (%s)": "FPS Overlay - Mise à jour disponible ! (%s)",
+            "FPS Hayavite - Update available! (%s)": "FPS Hayavite - Mise à jour disponible ! (%s)",
         },
         "identity": {
-            "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - Moniteur de performance léger",
+            "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - Moniteur de performance léger",
         },
     }
 
@@ -216,7 +216,7 @@ def _nl():
             Turkish="Turks",
         ),
         "sw": {
-            "FPS Overlay": "FPS Overlay",
+            "FPS Hayavite": "FPS Hayavite",
             "View on GitHub": "Bekijk op GitHub",
             "Buy me a coffee": "Koop een koffie voor me",
             "Developed by aneeskhan47 & ": "Ontwikkeld door aneeskhan47 & ",
@@ -330,10 +330,10 @@ def _nl():
             "Drag to move | Right-click for menu": "Sleep om te verplaatsen | Rechtsklik voor menu",
         },
         "tray": {
-            "FPS Overlay - Update available! (%s)": "FPS Overlay - Update beschikbaar! (%s)",
+            "FPS Hayavite - Update available! (%s)": "FPS Hayavite - Update beschikbaar! (%s)",
         },
         "identity": {
-            "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - Lichte prestatiemonitor",
+            "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - Lichte prestatiemonitor",
         },
     }
 
@@ -362,7 +362,7 @@ def _de():
             Turkish="Türkisch",
         ),
         "sw": {
-            "FPS Overlay": "FPS Overlay",
+            "FPS Hayavite": "FPS Hayavite",
             "View on GitHub": "Auf GitHub ansehen",
             "Buy me a coffee": "Kauf mir einen Kaffee",
             "Developed by aneeskhan47 & ": "Entwickelt von aneeskhan47 & ",
@@ -476,10 +476,10 @@ def _de():
             "Drag to move | Right-click for menu": "Ziehen zum Verschieben | Rechtsklick für Menü",
         },
         "tray": {
-            "FPS Overlay - Update available! (%s)": "FPS Overlay - Update verfügbar! (%s)",
+            "FPS Hayavite - Update available! (%s)": "FPS Hayavite - Update verfügbar! (%s)",
         },
         "identity": {
-            "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - Leichter Leistungsmonitor",
+            "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - Leichter Leistungsmonitor",
         },
     }
 
@@ -508,7 +508,7 @@ def _it():
             Turkish="Turco",
         ),
         "sw": {
-            "FPS Overlay": "FPS Overlay",
+            "FPS Hayavite": "FPS Hayavite",
             "View on GitHub": "Vedi su GitHub",
             "Buy me a coffee": "Offrimi un caffè",
             "Developed by aneeskhan47 & ": "Sviluppato da aneeskhan47 & ",
@@ -622,10 +622,10 @@ def _it():
             "Drag to move | Right-click for menu": "Trascina per spostare | Clic destro per il menu",
         },
         "tray": {
-            "FPS Overlay - Update available! (%s)": "FPS Overlay - Aggiornamento disponibile! (%s)",
+            "FPS Hayavite - Update available! (%s)": "FPS Hayavite - Aggiornamento disponibile! (%s)",
         },
         "identity": {
-            "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - Monitor prestazioni leggero",
+            "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - Monitor prestazioni leggero",
         },
     }
 
@@ -654,7 +654,7 @@ def _es():
             Turkish="Turco",
         ),
         "sw": {
-            "FPS Overlay": "FPS Overlay",
+            "FPS Hayavite": "FPS Hayavite",
             "View on GitHub": "Ver en GitHub",
             "Buy me a coffee": "Invítame a un café",
             "Developed by aneeskhan47 & ": "Desarrollado por aneeskhan47 & ",
@@ -768,10 +768,10 @@ def _es():
             "Drag to move | Right-click for menu": "Arrastra para mover | Clic derecho para el menú",
         },
         "tray": {
-            "FPS Overlay - Update available! (%s)": "FPS Overlay - ¡Actualización disponible! (%s)",
+            "FPS Hayavite - Update available! (%s)": "FPS Hayavite - ¡Actualización disponible! (%s)",
         },
         "identity": {
-            "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - Monitor de rendimiento ligero",
+            "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - Monitor de rendimiento ligero",
         },
     }
 
@@ -800,7 +800,7 @@ def _pt_br():
             Turkish="Turco",
         ),
         "sw": {
-            "FPS Overlay": "FPS Overlay",
+            "FPS Hayavite": "FPS Hayavite",
             "View on GitHub": "Ver no GitHub",
             "Buy me a coffee": "Pague-me um café",
             "Developed by aneeskhan47 & ": "Desenvolvido por aneeskhan47 & ",
@@ -914,10 +914,10 @@ def _pt_br():
             "Drag to move | Right-click for menu": "Arraste para mover | Clique direito para o menu",
         },
         "tray": {
-            "FPS Overlay - Update available! (%s)": "FPS Overlay - Atualização disponível! (%s)",
+            "FPS Hayavite - Update available! (%s)": "FPS Hayavite - Atualização disponível! (%s)",
         },
         "identity": {
-            "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - Monitor de desempenho leve",
+            "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - Monitor de desempenho leve",
         },
     }
 
@@ -973,10 +973,10 @@ def _pt_pt():
         "Settings": "Definições",
     }
     d["tray"] = {
-        "FPS Overlay - Update available! (%s)": "FPS Overlay - Atualização disponível! (%s)",
+        "FPS Hayavite - Update available! (%s)": "FPS Hayavite - Atualização disponível! (%s)",
     }
     d["identity"] = {
-        "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - Monitor de desempenho leve",
+        "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - Monitor de desempenho leve",
     }
     return d
 
@@ -1005,7 +1005,7 @@ def _ja():
             Turkish="トルコ語",
         ),
         "sw": {
-            "FPS Overlay": "FPS Overlay",
+            "FPS Hayavite": "FPS Hayavite",
             "View on GitHub": "GitHub で見る",
             "Buy me a coffee": "コーヒーをおごる",
             "Developed by aneeskhan47 & ": "開発：aneeskhan47 & ",
@@ -1121,10 +1121,10 @@ def _ja():
             "PM": "午後",
         },
         "tray": {
-            "FPS Overlay - Update available! (%s)": "FPS Overlay - アップデートがあります！ (%s)",
+            "FPS Hayavite - Update available! (%s)": "FPS Hayavite - アップデートがあります！ (%s)",
         },
         "identity": {
-            "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - 軽量パフォーマンスモニター",
+            "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - 軽量パフォーマンスモニター",
         },
     }
 
@@ -1153,7 +1153,7 @@ def _ko():
             Turkish="터키어",
         ),
         "sw": {
-            "FPS Overlay": "FPS Overlay",
+            "FPS Hayavite": "FPS Hayavite",
             "View on GitHub": "GitHub에서 보기",
             "Buy me a coffee": "커피 사주기",
             "Developed by aneeskhan47 & ": "개발: aneeskhan47 & ",
@@ -1269,10 +1269,10 @@ def _ko():
             "PM": "오후",
         },
         "tray": {
-            "FPS Overlay - Update available! (%s)": "FPS Overlay - 업데이트가 있습니다! (%s)",
+            "FPS Hayavite - Update available! (%s)": "FPS Hayavite - 업데이트가 있습니다! (%s)",
         },
         "identity": {
-            "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - 경량 성능 모니터",
+            "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - 경량 성능 모니터",
         },
     }
 
@@ -1300,7 +1300,7 @@ def _ru():
             Turkish="Турецкий",
         ),
         "sw": {
-            "FPS Overlay": "FPS Overlay",
+            "FPS Hayavite": "FPS Hayavite",
             "View on GitHub": "Смотреть на GitHub",
             "Buy me a coffee": "Угостить кофе",
             "Developed by aneeskhan47 & ": "Разработано aneeskhan47 & ",
@@ -1414,10 +1414,10 @@ def _ru():
             "Drag to move | Right-click for menu": "Перетащите для перемещения | ПКМ для меню",
         },
         "tray": {
-            "FPS Overlay - Update available! (%s)": "FPS Overlay - Доступно обновление! (%s)",
+            "FPS Hayavite - Update available! (%s)": "FPS Hayavite - Доступно обновление! (%s)",
         },
         "identity": {
-            "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - Лёгкий монитор производительности",
+            "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - Лёгкий монитор производительности",
         },
     }
 
@@ -1446,7 +1446,7 @@ def _pl():
             Turkish="Turecki",
         ),
         "sw": {
-            "FPS Overlay": "FPS Overlay",
+            "FPS Hayavite": "FPS Hayavite",
             "View on GitHub": "Zobacz na GitHub",
             "Buy me a coffee": "Postaw mi kawę",
             "Developed by aneeskhan47 & ": "Opracowane przez aneeskhan47 & ",
@@ -1560,10 +1560,10 @@ def _pl():
             "Drag to move | Right-click for menu": "Przeciągnij, aby przesunąć | Prawy przycisk — menu",
         },
         "tray": {
-            "FPS Overlay - Update available! (%s)": "FPS Overlay - Dostępna aktualizacja! (%s)",
+            "FPS Hayavite - Update available! (%s)": "FPS Hayavite - Dostępna aktualizacja! (%s)",
         },
         "identity": {
-            "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - Lekki monitor wydajności",
+            "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - Lekki monitor wydajności",
         },
     }
 
@@ -1592,7 +1592,7 @@ def _tr():
             Turkish="Türkçe",
         ),
         "sw": {
-            "FPS Overlay": "FPS Overlay",
+            "FPS Hayavite": "FPS Hayavite",
             "View on GitHub": "GitHub'da görüntüle",
             "Buy me a coffee": "Bana bir kahve ısmarla",
             "Developed by aneeskhan47 & ": "Geliştiren: aneeskhan47 & ",
@@ -1708,10 +1708,10 @@ def _tr():
             "PM": "ÖS",
         },
         "tray": {
-            "FPS Overlay - Update available! (%s)": "FPS Overlay - Güncelleme mevcut! (%s)",
+            "FPS Hayavite - Update available! (%s)": "FPS Hayavite - Güncelleme mevcut! (%s)",
         },
         "identity": {
-            "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - Hafif performans monitörü",
+            "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - Hafif performans monitörü",
         },
     }
 
@@ -1740,7 +1740,7 @@ def _fa():
             Turkish="ترکی",
         ),
         "sw": {
-            "FPS Overlay": "FPS Overlay",
+            "FPS Hayavite": "FPS Hayavite",
             "View on GitHub": "مشاهده در GitHub",
             "Buy me a coffee": "یک قهوه مهمانم کن",
             "Developed by aneeskhan47 & ": "توسعه‌یافته توسط aneeskhan47 و ",
@@ -1856,10 +1856,10 @@ def _fa():
             "PM": "ب.ظ",
         },
         "tray": {
-            "FPS Overlay - Update available! (%s)": "FPS Overlay - به‌روزرسانی موجود است! (%s)",
+            "FPS Hayavite - Update available! (%s)": "FPS Hayavite - به‌روزرسانی موجود است! (%s)",
         },
         "identity": {
-            "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - مانیتور سبک کارایی",
+            "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - مانیتور سبک کارایی",
         },
     }
 

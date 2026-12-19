@@ -1,10 +1,12 @@
-# FPS Overlay - Lightweight Game Performance Monitor - Anti-cheat safe
+# FPS Hayavite - Lightweight Game Performance Monitor - Anti-cheat safe
 
 A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while gaming — nothing else.
 
+*Hayavite* blends the Japanese *hayai* (速い) and the French *vite*, both meaning **fast**.
+
 ![Size](https://img.shields.io/badge/size-~9MB-brightgreen) ![Platform](https://img.shields.io/badge/platform-Windows-blue) ![License](https://img.shields.io/badge/license-GNU%20GPLv3-green) ![Version](https://img.shields.io/badge/version-v2.0.0-blue)
 
-> ⭐ If you like FPS Overlay, please leave a star. It supports the project and keeps it growing. Thank you! ⭐
+> ⭐ If you like FPS Hayavite, please leave a star. It supports the project and keeps it growing. Thank you! ⭐
 
 ---
 
@@ -14,7 +16,7 @@ A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while
 >
 > #### This happens relatively frequently with specialized system tools for some key reasons:
 >
-> - **LibHardwareMonitor**: The FPS Overlay makes use of the [LibHardwareMonitor](https://github.com/LibreHardwaRemonitor/LibreHardwareMonitor) library to pull hardware information like your CPU temperature and GPU usage on the fly. Since this library deals directly with hardware drivers and low level system APIs heuristic based scanners such as VirusTotal often flag this as "suspicious" or "malicious behavior" since it mimics the way certain malicious software interacts with the internal system.
+> - **LibHardwareMonitor**: FPS Hayavite makes use of the [LibHardwareMonitor](https://github.com/LibreHardwaRemonitor/LibreHardwareMonitor) library to pull hardware information like your CPU temperature and GPU usage on the fly. Since this library deals directly with hardware drivers and low level system APIs heuristic based scanners such as VirusTotal often flag this as "suspicious" or "malicious behavior" since it mimics the way certain malicious software interacts with the internal system.
 > - **Overlay Injection**: Since the application needs to draw an overlay ontop of your currently open windows, such as your games, certain AV scanners misinterpret this as "code injection" which is what is often flagged by AI driven security vendors.
 > - **Unsigned Binaries:** The source for the application is open-source and as the executable itself is currently unsigned with a very expensive commercial certificate, a number of smaller, more sensitive AV engines are quick to "flag it as high confidence" risk since the publisher is "unknown".
 >
@@ -25,9 +27,9 @@ A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while
 
 > [!CAUTION]
 > #### Fullscreen display modes are not supported\*
-> Games require **Borderless**/**Borderless Windowed**/**Borderless Fullscreen** mode to be enabled via in-game display settings in order for the FPS Overlay to show above the game window.
+> Games require **Borderless**/**Borderless Windowed**/**Borderless Fullscreen** mode to be enabled via in-game display settings in order for FPS Hayavite to show above the game window.
 >
-> FPS Overlay will only work in **windowed fullscreen mode** and **windowed borderless fullscreen mode**, but will not work in true **fullscreen mode** or **exclusive fullscreen mode**. True **fullscreen mode** and **exclusive fullscreen mode** on desktop means that other computer applications cannot be displayed over the application that’s in **fullscreen mode** and **exclusive fullscreen mode**.
+> FPS Hayavite will only work in **windowed fullscreen mode** and **windowed borderless fullscreen mode**, but will not work in true **fullscreen mode** or **exclusive fullscreen mode**. True **fullscreen mode** and **exclusive fullscreen mode** on desktop means that other computer applications cannot be displayed over the application that’s in **fullscreen mode** and **exclusive fullscreen mode**.
 
 ---
 
@@ -97,11 +99,11 @@ Or build it yourself [(see below)](#building-from-source).
 
 ## Usage
 
-1. Run the *overlay.exe* (Administrator required)
+1. Run the *FPSHayavite.exe* (Administrator required)
    1. It will prompt you to install PawnIO if it's not already installed or update it if it's outdated.
-   2. You must restart your computer after the installation or updating PawnIO for FPS Overlay to work.   
+   2. You must restart your computer after the installation or updating PawnIO for FPS Hayavite to work.   
 > [!NOTE]
-> PawnIO is a driver that is required for LibreHardwareMonitor to work which FPS Overlay relies on to get CPU stats (and GPU stats the native sources cannot provide). It is also used by the popular tools like OpenRGB. You can learn more about PawnIO [here](https://pawnio.eu/).
+> PawnIO is a driver that is required for LibreHardwareMonitor to work which FPS Hayavite relies on to get CPU stats (and GPU stats the native sources cannot provide). It is also used by the popular tools like OpenRGB. You can learn more about PawnIO [here](https://pawnio.eu/).
 2. Select which stats you want to display
 3. Choose your position, layout, and hotkeys
 4. Click **Start Overlay**
@@ -162,7 +164,7 @@ cd fps-overlay
 build-msvc.bat
 ```
 
-The output is `build\overlay\overlay.exe` along with required DLLs.
+The output is `build\overlay\FPSHayavite.exe` along with required DLLs.
 
 ### Tests
 
@@ -197,21 +199,21 @@ fps-overlay/
 │   ├── ui/             # Theme, shared widgets, settings window, overlay layouts
 │   ├── locale/         # Translations and RTL text shaping
 │   └── resource.rc     # Windows resources (icon, version info)
-├── tests/              # Unit tests (FPSOverlayTests.vcxproj)
+├── tests/              # Unit tests (FPSHayaviteTests.vcxproj)
 ├── libs/
 │   ├── imgui/          # Dear ImGui library
 │   ├── lhwm/           # LibreHardwareMonitor wrapper
 │   └── PresentMon/     # Intel PresentMon PresentData (FPS capture)
 ├── build/              # Build output
 │   ├── overlay/        # Release binaries (from build-msvc.bat)
-│   │   ├── overlay.exe
+│   │   ├── FPSHayavite.exe
 │   │   ├── lhwm-wrapper.dll
 │   │   └── LibreHardwareMonitorLib.dll
-│   └── config.ini      # Settings (created on first run, next to overlay.exe)
+│   └── config.ini      # Settings (created on first run, next to FPSHayavite.exe)
 ├── icon.ico            # Application icon
 ├── build-msvc.bat      # Build script
 ├── run-tests.bat       # Build and run the unit tests
-├── FPSOverlay.vcxproj  # Visual Studio project
+├── FPSHayavite.vcxproj # Visual Studio project
 └── README.md
 ```
 

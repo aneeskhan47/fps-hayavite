@@ -10,7 +10,7 @@
 //
 // Readings are taken on a background thread so slow sources never stall rendering.
 // Anything a source cannot provide is reported as negative, so callers can fall back
-// (FPS Overlay falls back to LibreHardwareMonitor sensors).
+// (FPS Hayavite falls back to LibreHardwareMonitor sensors).
 #pragma once
 
 #include <cstdint>

@@ -9,7 +9,7 @@
 OverlayConfig g_Config;
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Configuration file (INI) - saved next to overlay.exe
+// Configuration file (INI) - saved next to FPSHayavite.exe
 // ═══════════════════════════════════════════════════════════════════════════
 static char g_configPath[MAX_PATH] = "";
 // Written when PawnIO_setup succeeds; survives config.ini being rewritten or stripped.

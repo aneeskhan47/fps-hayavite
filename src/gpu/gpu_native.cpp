@@ -377,7 +377,7 @@ void Publish(int forAdapter, const Sample& s)
 
 void SamplerLoop()
 {
-    SetThreadDescription(GetCurrentThread(), L"FPSOverlay GPU sampler");
+    SetThreadDescription(GetCurrentThread(), L"FPSHayavite GPU sampler");
     int lastActive = -2;
     Sample cur;
     auto nextSlow = std::chrono::steady_clock::now();

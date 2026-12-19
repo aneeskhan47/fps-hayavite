@@ -1,5 +1,5 @@
 @echo off
-REM FPS Overlay unit tests: builds tests\FPSOverlayTests.vcxproj and runs it.
+REM FPS Hayavite unit tests: builds tests\FPSHayaviteTests.vcxproj and runs it.
 REM Usage: run-tests.bat [name-filter]
 
 setlocal
@@ -23,7 +23,7 @@ if "%VCVARS%"=="" (
 call "%VCVARS%" >nul
 
 echo Building unit tests...
-msbuild tests\FPSOverlayTests.vcxproj /p:Configuration=Release /p:Platform=x64 /m /verbosity:minimal /nologo
+msbuild tests\FPSHayaviteTests.vcxproj /p:Configuration=Release /p:Platform=x64 /m /verbosity:minimal /nologo
 if %ERRORLEVEL% NEQ 0 (
     echo.
     echo TEST BUILD FAILED!
@@ -31,7 +31,7 @@ if %ERRORLEVEL% NEQ 0 (
 )
 
 echo.
-"build\tests\FPSOverlayTests.exe" %*
+"build\tests\FPSHayaviteTests.exe" %*
 set "RESULT=%ERRORLEVEL%"
 
 endlocal & exit /b %RESULT%

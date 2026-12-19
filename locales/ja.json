@@ -8,7 +8,7 @@
   },
   "translations": {
     "settings_window": {
-      "FPS Overlay": "FPS Overlay",
+      "FPS Hayavite": "FPS Hayavite",
       "View on GitHub": "GitHub で見る",
       "Buy me a coffee": "コーヒーをおごる",
       "Developed by aneeskhan47 & ": "開発：aneeskhan47 & ",
@@ -173,16 +173,16 @@
       "Download Update (%s)": "アップデートをダウンロード (%s)"
     },
     "tray": {
-      "FPS Overlay": "FPS Overlay",
-      "FPS Overlay - Update available! (%s)": "FPS Overlay - アップデートがあります！ (%s)"
+      "FPS Hayavite": "FPS Hayavite",
+      "FPS Hayavite - Update available! (%s)": "FPS Hayavite - アップデートがあります！ (%s)"
     },
     "application_identity": {
       "Anees": "Anees",
-      "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - 軽量パフォーマンスモニター",
-      "FPSOverlay": "FPSOverlay",
+      "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - 軽量パフォーマンスモニター",
+      "FPSHayavite": "FPSHayavite",
       "Copyright (c) 2026 Anees. MIT License.": "Copyright (c) 2026 Anees. MIT License.",
-      "overlay.exe": "overlay.exe",
-      "FPS Overlay": "FPS Overlay"
+      "FPSHayavite.exe": "FPSHayavite.exe",
+      "FPS Hayavite": "FPS Hayavite"
     }
   }
 }

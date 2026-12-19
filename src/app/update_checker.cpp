@@ -22,7 +22,7 @@ char g_latestVersion[32] = "";
 void CheckForUpdatesAsync()
 {
     std::thread([]() {
-        HINTERNET hSession = WinHttpOpen(L"FPS-Overlay/1.0",
+        HINTERNET hSession = WinHttpOpen(L"FPS-Hayavite/2.0",
             WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
             WINHTTP_NO_PROXY_NAME,
             WINHTTP_NO_PROXY_BYPASS, 0);

@@ -8,7 +8,7 @@
   },
   "translations": {
     "settings_window": {
-      "FPS Overlay": "FPS Overlay",
+      "FPS Hayavite": "FPS Hayavite",
       "View on GitHub": "مشاهده در GitHub",
       "Buy me a coffee": "یک قهوه مهمانم کن",
       "Developed by aneeskhan47 & ": "توسعه‌یافته توسط aneeskhan47 و ",
@@ -173,16 +173,16 @@
       "Download Update (%s)": "دانلود به‌روزرسانی (%s)"
     },
     "tray": {
-      "FPS Overlay": "FPS Overlay",
-      "FPS Overlay - Update available! (%s)": "FPS Overlay - به‌روزرسانی موجود است! (%s)"
+      "FPS Hayavite": "FPS Hayavite",
+      "FPS Hayavite - Update available! (%s)": "FPS Hayavite - به‌روزرسانی موجود است! (%s)"
     },
     "application_identity": {
       "Anees": "Anees",
-      "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - مانیتور سبک کارایی",
-      "FPSOverlay": "FPSOverlay",
+      "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - مانیتور سبک کارایی",
+      "FPSHayavite": "FPSHayavite",
       "Copyright (c) 2026 Anees. MIT License.": "Copyright (c) 2026 Anees. MIT License.",
-      "overlay.exe": "overlay.exe",
-      "FPS Overlay": "FPS Overlay"
+      "FPSHayavite.exe": "FPSHayavite.exe",
+      "FPS Hayavite": "FPS Hayavite"
     }
   }
 }

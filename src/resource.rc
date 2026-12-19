@@ -35,12 +35,12 @@ BEGIN
         BLOCK "040904B0"  // English (US), Unicode
         BEGIN
             VALUE "CompanyName",      "Anees"
-            VALUE "FileDescription",  "FPS Overlay - Lightweight Performance Monitor"
+            VALUE "FileDescription",  "FPS Hayavite - Lightweight Performance Monitor"
             VALUE "FileVersion",      VER_STRING
-            VALUE "InternalName",     "FPSOverlay"
+            VALUE "InternalName",     "FPSHayavite"
             VALUE "LegalCopyright",   "Copyright (c) 2026 Anees. MIT License."
-            VALUE "OriginalFilename", "overlay.exe"
-            VALUE "ProductName",      "FPS Overlay"
+            VALUE "OriginalFilename", "FPSHayavite.exe"
+            VALUE "ProductName",      "FPS Hayavite"
             VALUE "ProductVersion",   VER_STRING
         END
     END

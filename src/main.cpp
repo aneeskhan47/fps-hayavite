@@ -1,4 +1,4 @@
-// FPS Overlay — Lightweight DirectX 11 + ImGui performance monitor
+// FPS Hayavite — Lightweight DirectX 11 + ImGui performance monitor
 //
 // Features:
 //   - Real game FPS, frame time and 1% / 0.1% lows via Intel PresentMon's PresentData library
@@ -59,7 +59,7 @@ static void ShowWelcomeMessage()
         nullptr,
         locale::ToWide(locale::DialogBody(
             "welcome",
-            "Welcome to FPS Overlay!\n\n"
+            "Welcome to FPS Hayavite!\n\n"
             "For the best experience, it is recommended to disable other FPS overlays:\n\n"
             "  - Steam Overlay (Steam > Settings > In-Game)\n"
             "  - Xbox Game Bar (Windows Settings > Gaming)\n"
@@ -68,7 +68,7 @@ static void ShowWelcomeMessage()
             "  - Discord Overlay\n\n"
             "This prevents conflicts and ensures accurate FPS readings.\n\n"
             "Enjoy!")).c_str(),
-        locale::ToWide(locale::DialogTitle("welcome", "FPS Overlay")).c_str(),
+        locale::ToWide(locale::DialogTitle("welcome", "FPS Hayavite")).c_str(),
         MB_OK | MB_ICONINFORMATION | MB_TOPMOST
     );
     
@@ -106,13 +106,13 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.hIcon = hIcon;
     wc.hIconSm = hIcon;
-    wc.lpszClassName = "FPSOverlay";
+    wc.lpszClassName = "FPSHayavite";
     RegisterClassEx(&wc);
 
     // ── Config window (fixed width; vertically resizable via WM_GETMINMAXINFO) ──
     int cx, cy, cw, ch;
     GetSettingsWindowRect(&cx, &cy, &cw, &ch);
-    g_hwnd = CreateWindowEx(0, wc.lpszClassName, "FPS Overlay",
+    g_hwnd = CreateWindowEx(0, wc.lpszClassName, "FPS Hayavite",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_THICKFRAME,
         cx, cy, cw, ch, nullptr, nullptr, hInst, nullptr);
     if (!g_hwnd) return 1;
@@ -123,7 +123,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
     if (!CreateDeviceD3D(g_hwnd)) {
         MessageBoxW(g_hwnd,
             locale::ToWide(locale::DialogBody("directx_init_failed", "DirectX 11 initialisation failed.")).c_str(),
-            locale::ToWide(locale::DialogTitle("directx_init_failed", "FPS Overlay")).c_str(),
+            locale::ToWide(locale::DialogTitle("directx_init_failed", "FPS Hayavite")).c_str(),
             MB_OK | MB_ICONERROR);
         CleanupDeviceD3D(); return 1;
     }
@@ -231,7 +231,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
     ImGui::DestroyContext();
     CleanupDeviceD3D();
     DestroyWindow(g_hwnd);
-    UnregisterClass("FPSOverlay", g_hInstance);
+    UnregisterClass("FPSHayavite", g_hInstance);
     ShutdownWMI();
     ShutdownCpuUsage();
     gpu::Shutdown();

@@ -14,7 +14,7 @@
   <PropertyGroup Label="Globals">
     <VCProjectVersion>17.0</VCProjectVersion>
     <ProjectGuid>{6E0C3A51-9B7D-4F2E-8C41-2D5F7A9B1E03}</ProjectGuid>
-    <RootNamespace>FPSOverlayTests</RootNamespace>
+    <RootNamespace>FPSHayaviteTests</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
 
@@ -37,7 +37,7 @@
   <PropertyGroup>
     <OutDir>$(ProjectDir)..\build\tests\</OutDir>
     <IntDir>$(ProjectDir)..\build\obj\tests\$(Configuration)\</IntDir>
-    <TargetName>FPSOverlayTests</TargetName>
+    <TargetName>FPSHayaviteTests</TargetName>
   </PropertyGroup>
 
   <ItemDefinitionGroup>

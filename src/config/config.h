@@ -1,4 +1,4 @@
-// Overlay settings and their config.ini persistence (saved next to overlay.exe).
+// Overlay settings and their config.ini persistence (saved next to FPSHayavite.exe).
 #pragma once
 
 #include <windows.h>

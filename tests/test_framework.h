@@ -2,7 +2,7 @@
 //
 //   TEST_CASE(Name) { CHECK(x); CHECK_EQ(a, b); CHECK_NEAR(a, b, eps); CHECK_STR(a, b); }
 //
-// Run all: FPSOverlayTests.exe        Run matching: FPSOverlayTests.exe <substring>
+// Run all: FPSHayaviteTests.exe        Run matching: FPSHayaviteTests.exe <substring>
 #pragma once
 
 #include <cmath>

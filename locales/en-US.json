@@ -1,8 +1,8 @@
 {
   "meta": {
-    "file_purpose": "Primary English (en-US) locale catalog for FPS Overlay. Keys equal values; used as documentation mirror and optional runtime load.",
-    "file_purpose_en": "Primary English (en-US) locale catalog for FPS Overlay.",
-    "target_application": "FPS Overlay",
+    "file_purpose": "Primary English (en-US) locale catalog for FPS Hayavite. Keys equal values; used as documentation mirror and optional runtime load.",
+    "file_purpose_en": "Primary English (en-US) locale catalog for FPS Hayavite.",
+    "target_application": "FPS Hayavite",
     "application_version": "v2.0.0",
     "source_language": "en-US",
     "target_language": "en-US",
@@ -16,7 +16,7 @@
   ],
   "translations": {
     "settings_window": {
-      "FPS Overlay": "FPS Overlay",
+      "FPS Hayavite": "FPS Hayavite",
       "View on GitHub": "View on GitHub",
       "Buy me a coffee": "Buy me a coffee",
       "Developed by aneeskhan47 & ": "Developed by aneeskhan47 & ",
@@ -183,92 +183,92 @@
       "Arabic": "Arabic"
     },
     "tray": {
-      "FPS Overlay": "FPS Overlay",
-      "FPS Overlay - Update available! (%s)": "FPS Overlay - Update available! (%s)",
+      "FPS Hayavite": "FPS Hayavite",
+      "FPS Hayavite - Update available! (%s)": "FPS Hayavite - Update available! (%s)",
       "Arabic": "Arabic"
     },
     "application_identity": {
       "Anees": "Anees",
-      "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - Lightweight Performance Monitor",
-      "FPSOverlay": "FPSOverlay",
+      "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - Lightweight Performance Monitor",
+      "FPSHayavite": "FPSHayavite",
       "Copyright (c) 2026 Anees. MIT License.": "Copyright (c) 2026 Anees. MIT License.",
-      "overlay.exe": "overlay.exe",
-      "FPS Overlay": "FPS Overlay",
+      "FPSHayavite.exe": "FPSHayavite.exe",
+      "FPS Hayavite": "FPS Hayavite",
       "Arabic": "Arabic"
     },
     "dialogs": [
       {
         "id": "welcome",
         "context": "ShowWelcomeMessage(), src/main.cpp:452-474",
-        "title_en": "FPS Overlay",
-        "body_en": "Welcome to FPS Overlay!\n\nFor the best experience, it is recommended to disable other FPS overlays:\n\n  - Steam Overlay (Steam > Settings > In-Game)\n  - Xbox Game Bar (Windows Settings > Gaming)\n  - NVIDIA GeForce Experience Overlay/NVIDIA ShadowPlay/NVIDIA App\n  - AMD Radeon Software Overlay\n  - Discord Overlay\n\nThis prevents conflicts and ensures accurate FPS readings.\n\nEnjoy!"
+        "title_en": "FPS Hayavite",
+        "body_en": "Welcome to FPS Hayavite!\n\nFor the best experience, it is recommended to disable other FPS overlays:\n\n  - Steam Overlay (Steam > Settings > In-Game)\n  - Xbox Game Bar (Windows Settings > Gaming)\n  - NVIDIA GeForce Experience Overlay/NVIDIA ShadowPlay/NVIDIA App\n  - AMD Radeon Software Overlay\n  - Discord Overlay\n\nThis prevents conflicts and ensures accurate FPS readings.\n\nEnjoy!"
       },
       {
         "id": "directx_init_failed",
         "context": "WinMain(), src/main.cpp:2926",
-        "title_en": "FPS Overlay",
+        "title_en": "FPS Hayavite",
         "body_en": "DirectX 11 initialisation failed."
       },
       {
         "id": "pawnio_required",
         "context": "EnforcePawnIOOrExit(), src/main.cpp:1826-1838",
-        "title_en": "FPS Overlay — PawnIO required",
-        "body_en": "The PawnIO driver is required for FPS Overlay.\n\nLibreHardwareMonitor uses it for CPU and GPU temperatures. The app cannot continue without it.\n\nClick OK to install PawnIO.\nClick Cancel to exit."
+        "title_en": "FPS Hayavite — PawnIO required",
+        "body_en": "The PawnIO driver is required for FPS Hayavite.\n\nLibreHardwareMonitor uses it for CPU and GPU temperatures. The app cannot continue without it.\n\nClick OK to install PawnIO.\nClick Cancel to exit."
       },
       {
         "id": "pawnio_install_failed",
         "context": "EnforcePawnIOOrExit(), src/main.cpp:1839-1845",
-        "title_en": "FPS Overlay",
+        "title_en": "FPS Hayavite",
         "body_en": "PawnIO setup did not finish successfully. The installer exited with an error (for example, an existing PawnIO build must be removed first).\n\nUninstall PawnIO from Windows Settings → Apps → Installed apps, then click OK again here."
       },
       {
         "id": "pawnio_save_restart_failed_install",
         "context": "EnforcePawnIOOrExit(), src/main.cpp:1847-1855",
-        "title_en": "FPS Overlay",
-        "body_en": "FPS Overlay could not save the restart requirement (config.ini or fpsoverlay-pawnio-reboot.state next to overlay.exe). Check the folder is writable, then try installing PawnIO again."
+        "title_en": "FPS Hayavite",
+        "body_en": "FPS Hayavite could not save the restart requirement (config.ini or fpsoverlay-pawnio-reboot.state next to FPSHayavite.exe). Check the folder is writable, then try installing PawnIO again."
       },
       {
         "id": "pawnio_outdated",
         "context": "EnforcePawnIOOrExit(), src/main.cpp:1859-1868",
-        "title_en": "FPS Overlay — PawnIO update required",
-        "body_en": "Your PawnIO driver is older than the version bundled with FPS Overlay.\n\nAn outdated PawnIO can break LibreHardwareMonitor (missing or wrong temperatures). You must update to continue.\n\nClick OK to update now (replaces the existing install).\nClick Cancel to exit."
+        "title_en": "FPS Hayavite — PawnIO update required",
+        "body_en": "Your PawnIO driver is older than the version bundled with FPS Hayavite.\n\nAn outdated PawnIO can break LibreHardwareMonitor (missing or wrong temperatures). You must update to continue.\n\nClick OK to update now (replaces the existing install).\nClick Cancel to exit."
       },
       {
         "id": "pawnio_update_failed",
         "context": "EnforcePawnIOOrExit(), src/main.cpp:1871-1877",
-        "title_en": "FPS Overlay",
+        "title_en": "FPS Hayavite",
         "body_en": "PawnIO update did not finish successfully. The installer exited with an error (for example, the old version must be removed before installing again).\n\nUninstall PawnIO from Windows Settings → Apps → Installed apps, then click OK again here."
       },
       {
         "id": "pawnio_save_restart_failed_update",
         "context": "EnforcePawnIOOrExit(), src/main.cpp:1879-1887",
-        "title_en": "FPS Overlay",
-        "body_en": "FPS Overlay could not save the restart requirement (config.ini or fpsoverlay-pawnio-reboot.state next to overlay.exe). Check the folder is writable, then try updating PawnIO again."
+        "title_en": "FPS Hayavite",
+        "body_en": "FPS Hayavite could not save the restart requirement (config.ini or fpsoverlay-pawnio-reboot.state next to FPSHayavite.exe). Check the folder is writable, then try updating PawnIO again."
       },
       {
         "id": "restart_required",
         "context": "ForceShowPawnIORestartRequiredDialogThenExit(), src/main.cpp:1668-1697",
         "note": "The body is built in code as: situation_lead + \"\\n\\n\" + body_template. The situation_lead strings are listed below as separate entries (restart_marker_invalid, cannot_verify_boot, must_restart_windows, pawnio_installed_success). The Yes/No choices map to the Windows MessageBox IDYES/IDNO buttons.",
-        "title_en": "FPS Overlay — Restart required",
-        "body_en": "Important: save your work in other apps before restarting. Unsaved data may be lost.\n\nA full system restart is required before FPS Overlay can run.\n\nYes — restart this PC now (FPS Overlay will close first)\nNo — restart later (FPS Overlay will close; use Start → Power → Restart when ready)\n\n"
+        "title_en": "FPS Hayavite — Restart required",
+        "body_en": "Important: save your work in other apps before restarting. Unsaved data may be lost.\n\nA full system restart is required before FPS Hayavite can run.\n\nYes — restart this PC now (FPS Hayavite will close first)\nNo — restart later (FPS Hayavite will close; use Start → Power → Restart when ready)\n\n"
       },
       {
         "id": "restart_marker_invalid",
         "context": "CheckPawnIORebootGateOrExit(), src/main.cpp:1722-1731 (situation lead)",
         "title_en": "",
-        "body_en": "FPS Overlay is waiting for a system restart after PawnIO was installed or updated, but the restart marker in config.ini is missing or invalid.\n\nIf this persists after restarting Windows, delete PawnIORequiresReboot and PawnIOInstallUtcHex under [App] in config.ini and delete fpsoverlay-pawnio-reboot.state next to overlay.exe."
+        "body_en": "FPS Hayavite is waiting for a system restart after PawnIO was installed or updated, but the restart marker in config.ini is missing or invalid.\n\nIf this persists after restarting Windows, delete PawnIORequiresReboot and PawnIOInstallUtcHex under [App] in config.ini and delete fpsoverlay-pawnio-reboot.state next to FPSHayavite.exe."
       },
       {
         "id": "cannot_verify_boot",
         "context": "CheckPawnIORebootGateOrExit(), src/main.cpp:1747-1752 (situation lead)",
         "title_en": "",
-        "body_en": "FPS Overlay cannot verify that this PC has restarted since PawnIO was installed or updated (Windows could not report the last boot time). A full restart is still required."
+        "body_en": "FPS Hayavite cannot verify that this PC has restarted since PawnIO was installed or updated (Windows could not report the last boot time). A full restart is still required."
       },
       {
         "id": "must_restart_windows",
         "context": "CheckPawnIORebootGateOrExit(), src/main.cpp:1754-1757 (situation lead)",
         "title_en": "",
-        "body_en": "You must restart Windows before using FPS Overlay.\n\nPawnIO was installed or updated earlier, and this session has not completed a full system restart yet."
+        "body_en": "You must restart Windows before using FPS Hayavite.\n\nPawnIO was installed or updated earlier, and this session has not completed a full system restart yet."
       },
       {
         "id": "pawnio_installed_success",
@@ -279,8 +279,8 @@
       {
         "id": "restart_failed",
         "context": "ForceShowPawnIORestartRequiredDialogThenExit(), src/main.cpp:1690-1694",
-        "title_en": "FPS Overlay",
-        "body_en": "Could not start an automatic restart. Please restart your PC manually (Start → Power → Restart), then start FPS Overlay again."
+        "title_en": "FPS Hayavite",
+        "body_en": "Could not start an automatic restart. Please restart your PC manually (Start → Power → Restart), then start FPS Hayavite again."
       }
     ]
   }
