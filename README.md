@@ -160,6 +160,15 @@ build-msvc.bat
 
 The output is `build\overlay\overlay.exe` along with required DLLs.
 
+### Tests
+
+```bash
+run-tests.bat            # build and run all unit tests
+run-tests.bat Config     # only tests whose name contains "Config"
+```
+
+Unit tests (`tests\`, self-contained, no extra dependency) cover the UI-free code: config.ini load/save and v1.x migration, sensor-name rules, GPU selection, the FPS window math, version and date parsing.
+
 ### Dependencies (included)
 
 - [Dear ImGui](https://github.com/ocornut/imgui) — Immediate mode GUI
@@ -184,6 +193,7 @@ fps-overlay/
 │   ├── ui/             # Theme, shared widgets, settings window, overlay layouts
 │   ├── locale/         # Translations and RTL text shaping
 │   └── resource.rc     # Windows resources (icon, version info)
+├── tests/              # Unit tests (FPSOverlayTests.vcxproj)
 ├── libs/
 │   ├── imgui/          # Dear ImGui library
 │   ├── lhwm/           # LibreHardwareMonitor wrapper
@@ -196,6 +206,7 @@ fps-overlay/
 │   └── config.ini      # Settings (created on first run, next to overlay.exe)
 ├── icon.ico            # Application icon
 ├── build-msvc.bat      # Build script
+├── run-tests.bat       # Build and run the unit tests
 ├── FPSOverlay.vcxproj  # Visual Studio project
 └── README.md
 ```

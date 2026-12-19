@@ -1,0 +1,201 @@
+#include "test_framework.h"
+
+#include "config/config.h"
+
+#include <cstdio>
+#include <string>
+
+// Each test gets a fresh, empty config directory under %TEMP%.
+struct TempConfigDir {
+    std::string dir;
+    TempConfigDir()
+    {
+        char tmp[MAX_PATH];
+        GetTempPathA(MAX_PATH, tmp);
+        char name[MAX_PATH];
+        snprintf(name, sizeof(name), "%sfpsoverlay_tests_%lu\\", tmp, GetCurrentProcessId());
+        dir = name;
+        CreateDirectoryA(dir.c_str(), nullptr);
+        Clean();
+        SetConfigDirectory(dir.c_str());
+    }
+    ~TempConfigDir()
+    {
+        Clean();
+        RemoveDirectoryA(dir.c_str());
+    }
+    void Clean()
+    {
+        DeleteFileA((dir + "config.ini").c_str());
+        DeleteFileA((dir + "fpsoverlay-pawnio-reboot.state").c_str());
+    }
+    void Set(const char* section, const char* key, const char* value)
+    {
+        WritePrivateProfileStringA(section, key, value, (dir + "config.ini").c_str());
+    }
+};
+
+TEST_CASE(Config_SaveThenLoadRoundTrips)
+{
+    TempConfigDir tmp;
+    OverlayConfig a;
+    a.showFPS = false;
+    a.showCpuPower = true;
+    a.showTime = true;
+    a.timeFormat = TIME_FORMAT_12H;
+    a.timeShowSeconds = false;
+    a.layoutStyle = LAYOUT_STEAM;
+    a.useFahrenheit = true;
+    a.position = POS_BOTTOM_CENTER;
+    a.opacity = 40;
+    a.textOpacity = 70;
+    a.transparentBackground = true;
+    a.toggleKey = VK_F10;
+    a.exitKey = VK_F12;
+    a.customX = 123.5f;
+    a.customY = 77.25f;
+    a.selectedGpu = 1;
+    snprintf(a.selectedGpuName, sizeof(a.selectedGpuName), "%s", "AMD Radeon RX 6600");
+    a.overlayScale = 150;
+    a.showGpuCoreFreq = true;
+    snprintf(a.cpuFreqPath, sizeof(a.cpuFreqPath), "%s", "/amdcpu/0/clock/1");
+    snprintf(a.gpuCoreFreqPath, sizeof(a.gpuCoreFreqPath), "%s", "native:gpu-core");
+    snprintf(a.language, sizeof(a.language), "%s", "de");
+    a.settingsTab = SETTINGS_TAB_ABOUT;
+    SaveConfig(a);
+
+    OverlayConfig b;
+    LoadConfig(b);
+    CHECK_EQ(b.showFPS, false);
+    CHECK_EQ(b.showCpuPower, true);
+    CHECK_EQ(b.showTime, true);
+    CHECK_EQ(b.timeFormat, TIME_FORMAT_12H);
+    CHECK_EQ(b.timeShowSeconds, false);
+    CHECK_EQ(b.layoutStyle, LAYOUT_STEAM);
+    CHECK_EQ(b.useFahrenheit, true);
+    CHECK_EQ(b.position, POS_BOTTOM_CENTER);
+    CHECK_EQ(b.opacity, 40);
+    CHECK_EQ(b.textOpacity, 70);
+    CHECK_EQ(b.transparentBackground, true);
+    CHECK_EQ(b.toggleKey, VK_F10);
+    CHECK_EQ(b.exitKey, VK_F12);
+    CHECK_NEAR(b.customX, 123.5f, 0.01);
+    CHECK_NEAR(b.customY, 77.25f, 0.01);
+    CHECK_EQ(b.selectedGpu, 1);
+    CHECK_STR(b.selectedGpuName, "AMD Radeon RX 6600");
+    CHECK_EQ(b.overlayScale, 150);
+    CHECK_EQ(b.showGpuCoreFreq, true);
+    CHECK_STR(b.cpuFreqPath, "/amdcpu/0/clock/1");
+    CHECK_STR(b.gpuCoreFreqPath, "native:gpu-core");
+    CHECK_STR(b.language, "de");
+    CHECK_EQ(b.settingsTab, (int)SETTINGS_TAB_ABOUT);
+}
+
+TEST_CASE(Config_MissingFileKeepsDefaults)
+{
+    TempConfigDir tmp;
+    OverlayConfig c;
+    LoadConfig(c);
+    const OverlayConfig defaults;
+    CHECK_EQ(c.showFPS, defaults.showFPS);
+    CHECK_EQ(c.opacity, defaults.opacity);
+    CHECK_EQ(c.layoutStyle, defaults.layoutStyle);
+    CHECK_EQ(c.toggleKey, defaults.toggleKey);
+    CHECK_STR(c.language, defaults.language);
+}
+
+TEST_CASE(Config_MigratesV1Keys)
+{
+    TempConfigDir tmp;
+    tmp.Set("Display", "showCPU", "0");      // pre-split CPU usage + temp flag
+    tmp.Set("Display", "showGPU", "1");
+    tmp.Set("Layout", "horizontal", "1");    // pre-layoutStyle flag
+    tmp.Set("Layout", "position", "1");      // legacy corners: 0=TL 1=TR 2=BL 3=BR
+    tmp.Set("Layout", "steamBarScale", "150");
+
+    OverlayConfig c;
+    LoadConfig(c);
+    CHECK_EQ(c.showCpuUsage, false);
+    CHECK_EQ(c.showCpuTemp, false);
+    CHECK_EQ(c.showGpuUsage, true);
+    CHECK_EQ(c.showGpuTemp, true);
+    CHECK_EQ(c.layoutStyle, LAYOUT_HORIZONTAL);
+    CHECK_EQ(c.position, POS_TOP_RIGHT);
+    CHECK_EQ(c.overlayScale, 150);
+    CHECK_EQ(ReadIniInt("Layout", "positionVer", 0), 2);   // migration is written back once
+
+    OverlayConfig again;
+    LoadConfig(again);
+    CHECK_EQ(again.position, POS_TOP_RIGHT);   // not remapped a second time
+}
+
+TEST_CASE(Config_ClampsOutOfRangeValues)
+{
+    TempConfigDir tmp;
+    tmp.Set("Layout", "opacity", "150");
+    tmp.Set("Layout", "textOpacity", "5");
+    tmp.Set("Layout", "overlayScale", "10");
+    tmp.Set("Layout", "layoutStyle", "7");
+    tmp.Set("Layout", "positionVer", "2");
+    tmp.Set("Layout", "position", "9");
+    tmp.Set("Display", "timeFormat", "5");
+    tmp.Set("App", "settingsTab", "99");
+    tmp.Set("App", "language", "");
+    tmp.Set("GPU", "selectedGpu", "-3");
+
+    OverlayConfig c;
+    LoadConfig(c);
+    CHECK_EQ(c.opacity, 100);
+    CHECK_EQ(c.textOpacity, 20);
+    CHECK_EQ(c.overlayScale, 50);
+    CHECK_EQ(c.layoutStyle, LAYOUT_VERTICAL);
+    CHECK_EQ(c.position, POS_TOP_LEFT);
+    CHECK_EQ(c.timeFormat, TIME_FORMAT_24H);
+    CHECK_EQ(c.settingsTab, (int)SETTINGS_TAB_DISPLAY);
+    CHECK_STR(c.language, "en-US");
+    CHECK_EQ(c.selectedGpu, 0);
+}
+
+TEST_CASE(Config_SaveKeepsPawnIORebootFlag)
+{
+    TempConfigDir tmp;
+    tmp.Set("App", "PawnIORequiresReboot", "1");
+    tmp.Set("App", "PawnIOInstallUtcHex", "01DA5C2B3F4E5A60");
+    SaveConfig(OverlayConfig{});
+    CHECK_EQ(ReadIniInt("App", "PawnIORequiresReboot", 0), 1);
+    char hex[48] = {};
+    ReadIniStr("App", "PawnIOInstallUtcHex", hex, sizeof(hex));
+    CHECK_STR(hex, "01DA5C2B3F4E5A60");
+}
+
+TEST_CASE(Config_SaveRestoresRebootFlagFromSidecar)
+{
+    TempConfigDir tmp;
+    CHECK(WritePawnIORebootPendingStateFile("0123456789ABCDEF"));
+    SaveConfig(OverlayConfig{});   // config.ini did not exist: flag comes from the sidecar
+    CHECK_EQ(ReadIniInt("App", "PawnIORequiresReboot", 0), 1);
+    char hex[48] = {};
+    ReadIniStr("App", "PawnIOInstallUtcHex", hex, sizeof(hex));
+    CHECK_STR(hex, "0123456789ABCDEF");
+}
+
+TEST_CASE(Config_SidecarStateFileRoundTrip)
+{
+    TempConfigDir tmp;
+    char hex[32] = {};
+    CHECK(!ReadPawnIORebootPendingStateFile(hex, sizeof(hex)));
+    CHECK(!WritePawnIORebootPendingStateFile("TOO-SHORT"));
+    CHECK(WritePawnIORebootPendingStateFile("00FF00FF00FF00FF"));
+    CHECK(ReadPawnIORebootPendingStateFile(hex, sizeof(hex)));
+    CHECK_STR(hex, "00FF00FF00FF00FF");
+    DeletePawnIORebootPendingStateFile();
+    CHECK(!ReadPawnIORebootPendingStateFile(hex, sizeof(hex)));
+}
+
+TEST_CASE(Config_WelcomeFlag)
+{
+    TempConfigDir tmp;
+    CHECK(!HasWelcomeBeenShown());
+    MarkWelcomeShown();
+    CHECK(HasWelcomeBeenShown());
+}
