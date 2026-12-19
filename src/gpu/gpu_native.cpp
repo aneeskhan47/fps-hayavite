@@ -213,14 +213,17 @@ std::vector<AdapterState> g_state;
 PDH_HQUERY   g_pdhQuery  = nullptr;
 PDH_HCOUNTER g_pdhEngine = nullptr;  // \GPU Engine(*)\Utilization Percentage
 PDH_HCOUNTER g_pdhMemory = nullptr;  // \GPU Adapter Memory(*)\Dedicated Usage
+bool         g_pdhCollected = false;  // last PdhCollectQueryData succeeded (once per slow tick)
 
 std::thread             g_thread;
-std::mutex              g_mutex;      // guards g_sample, g_wake
+std::mutex              g_mutex;      // guards g_sample, g_extra*, g_wake
 std::condition_variable g_cv;
 bool                    g_wake = false;
 std::atomic<bool>       g_running{false};
 std::atomic<int>        g_active{-1};
 Sample                  g_sample;
+std::vector<int>        g_extraWanted;   // adapters sampled besides the active one (SetExtraAdapters)
+std::vector<Sample>     g_extraSamples;  // per adapter index; only entries in g_extraWanted are kept fresh
 
 constexpr auto kFastInterval = std::chrono::milliseconds(125);  // core clock (sparkline)
 constexpr auto kSlowInterval = std::chrono::milliseconds(1000); // everything else
@@ -265,7 +268,7 @@ void ReadPdh(const Adapter& a, float& usagePct, float& vramUsedGB)
 {
     usagePct = -1.f;
     vramUsedGB = -1.f;
-    if (!g_pdhQuery || PdhCollectQueryData(g_pdhQuery) != ERROR_SUCCESS) return;
+    if (!g_pdhQuery || !g_pdhCollected) return;
 
     std::vector<BYTE> buf;
     PDH_FMT_COUNTERVALUE_ITEM_W* items = nullptr;
@@ -387,15 +390,33 @@ void SamplerLoop()
             cur = Sample{};
             nextSlow = now;
         }
+        const bool slowTick = now >= nextSlow;
+        if (slowTick) {
+            // Engine utilization is a rate between two collections: collect once per tick and
+            // read every adapter from it, so extra adapters do not shorten the active one's window.
+            g_pdhCollected = g_pdhQuery && PdhCollectQueryData(g_pdhQuery) == ERROR_SUCCESS;
+            nextSlow = now + kSlowInterval;
+        }
         if (active >= 0 && active < (int)g_adapters.size()) {
             AdapterState& st = g_state[active];
-            if (now >= nextSlow) {
+            if (slowTick)
                 ReadSlow(g_adapters[active], st, cur);
-                nextSlow = now + kSlowInterval;
-            }
             cur.coreClockMHz = g_adapters[active].hasClock ? ReadCoreClockMHz(st) : -1.f;
         }
         Publish(active, cur);
+
+        if (slowTick) {
+            std::vector<int> extra;
+            { std::lock_guard<std::mutex> lk(g_mutex); extra = g_extraWanted; }
+            for (int i : extra) {
+                if (i < 0 || i >= (int)g_adapters.size()) continue;
+                Sample s;
+                if (i == active) s = cur;
+                else ReadSlow(g_adapters[i], g_state[i], s);
+                std::lock_guard<std::mutex> lk(g_mutex);
+                if ((int)g_extraSamples.size() > i) g_extraSamples[i] = s;
+            }
+        }
 
         std::unique_lock<std::mutex> lk(g_mutex);
         g_cv.wait_for(lk, kFastInterval, [] { return g_wake || !g_running.load(); });
@@ -585,6 +606,8 @@ void Shutdown()
     if (g_pdhQuery) { PdhCloseQuery(g_pdhQuery); g_pdhQuery = nullptr; g_pdhEngine = g_pdhMemory = nullptr; }
     UnloadNvml();
     g_adapters.clear();
+    g_extraWanted.clear();
+    g_extraSamples.clear();
 }
 
 const std::vector<Adapter>& Adapters() { return g_adapters; }
@@ -605,6 +628,21 @@ Sample GetSample()
 {
     std::lock_guard<std::mutex> lk(g_mutex);
     return g_sample;
+}
+
+void SetExtraAdapters(const std::vector<int>& indices)
+{
+    std::lock_guard<std::mutex> lk(g_mutex);
+    if (indices == g_extraWanted) return;
+    g_extraWanted = indices;
+    g_extraSamples.assign(g_adapters.size(), Sample{});
+}
+
+Sample GetAdapterSample(int index)
+{
+    std::lock_guard<std::mutex> lk(g_mutex);
+    if (index < 0 || index >= (int)g_extraSamples.size()) return Sample{};
+    return g_extraSamples[index];
 }
 
 } // namespace gpu

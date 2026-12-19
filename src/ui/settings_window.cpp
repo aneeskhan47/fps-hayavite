@@ -274,8 +274,21 @@ void RunSettingsFrame()
                     }
                     ImGui::EndCombo();
                 }
-                if (g_gpuCount > 1)
+                if (g_gpuCount > 1) {
                     RtlMutedText(locale::T("Multiple GPUs detected - select which to monitor"));
+                    ImGui::Spacing(); ImGui::Spacing();
+                    RtlSectionTitle(locale::T("ALSO SHOW"));
+                    ImGui::Spacing();
+                    for (int i = 0; i < g_gpuCount; i++) {
+                        if (i == g_Config.selectedGpu) continue;
+                        bool on = NameListContains(g_Config.extraGpus, g_gpuList[i].name);
+                        ImGui::PushID(i);
+                        if (ImGui::Checkbox(g_gpuList[i].name, &on))
+                            NameListSet(g_Config.extraGpus, sizeof(g_Config.extraGpus), g_gpuList[i].name, on);
+                        ImGui::PopID();
+                    }
+                    RtlMutedText(locale::T("Shown as GPU2, GPU3... below the selected GPU: usage, temperature and VRAM."));
+                }
             } else {
                 ImGui::TextColored(ImVec4(.55f,.55f,.58f,1), "%s",
                     locale::T(!g_lhwmInitFinished.load(std::memory_order_acquire)

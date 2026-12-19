@@ -122,6 +122,7 @@ void UpdateLiveStats()
             // CPU sensors from LHWM; GPU from native sources with LHWM fallback
             PollLHWMStats();
             PollGpuStats();
+            PollOtherGpus();
             lastGpuTime = now;
             
             // Update tray tooltip if update check completed

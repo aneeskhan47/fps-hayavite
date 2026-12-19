@@ -149,3 +149,32 @@ TEST_CASE(ParsePowerStatus_LaptopStates)
 
     CHECK_EQ(ParsePowerStatus(0, 2, 255).percent, -1);         // percentage unknown
 }
+
+TEST_CASE(NameList_AddRemoveContains)
+{
+    char list[64] = "";
+    CHECK(!NameListContains(list, "RTX 4060"));
+    CHECK(NameListSet(list, sizeof(list), "RTX 4060", true));
+    CHECK(NameListSet(list, sizeof(list), "Intel UHD 770", true));
+    CHECK_STR(list, "RTX 4060|Intel UHD 770");
+    CHECK(NameListContains(list, "RTX 4060"));
+    CHECK(NameListContains(list, "Intel UHD 770"));
+    CHECK(!NameListContains(list, "RTX 406"));        // whole names only
+    CHECK(NameListSet(list, sizeof(list), "RTX 4060", true));   // no duplicates
+    CHECK_STR(list, "Intel UHD 770|RTX 4060");
+    CHECK(NameListSet(list, sizeof(list), "RTX 4060", false));
+    CHECK_STR(list, "Intel UHD 770");
+    CHECK(NameListSet(list, sizeof(list), "Intel UHD 770", false));
+    CHECK_STR(list, "");
+}
+
+TEST_CASE(NameList_RejectsBadInput)
+{
+    char list[16] = "A|B";
+    CHECK(!NameListSet(list, sizeof(list), "x|y", true));         // separator in a name
+    CHECK(!NameListSet(list, sizeof(list), "", true));
+    CHECK(!NameListSet(list, sizeof(list), "a very long gpu name", true));  // does not fit
+    CHECK_STR(list, "A|B");                                        // unchanged
+    CHECK(!NameListContains(list, ""));
+    CHECK(!NameListContains(nullptr, "A"));
+}

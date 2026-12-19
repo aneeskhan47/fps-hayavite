@@ -80,3 +80,40 @@ BatteryReading ParsePowerStatus(unsigned char acLineStatus, unsigned char batter
     r.charging = (batteryFlag & 8) != 0;
     return r;
 }
+
+static bool NameListNext(const char*& s, std::string& out)
+{
+    if (!s || !*s) return false;
+    const char* bar = strchr(s, '|');
+    out.assign(s, bar ? (size_t)(bar - s) : strlen(s));
+    s = bar ? bar + 1 : s + out.size();
+    return true;
+}
+
+bool NameListContains(const char* list, const char* name)
+{
+    if (!name || !*name) return false;
+    std::string item;
+    for (const char* s = list; NameListNext(s, item);)
+        if (item == name) return true;
+    return false;
+}
+
+bool NameListSet(char* list, size_t cap, const char* name, bool present)
+{
+    if (!list || cap == 0 || !name || !*name || strchr(name, '|')) return false;
+    std::string out;
+    std::string item;
+    for (const char* s = list; NameListNext(s, item);) {
+        if (item.empty() || item == name) continue;
+        if (!out.empty()) out += '|';
+        out += item;
+    }
+    if (present) {
+        if (!out.empty()) out += '|';
+        out += name;
+    }
+    if (out.size() + 1 > cap) return false;
+    memcpy(list, out.c_str(), out.size() + 1);
+    return true;
+}

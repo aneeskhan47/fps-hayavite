@@ -104,6 +104,7 @@ struct OverlayConfig {
     float customX = -1.0f;    // custom position (-1 = use corner preset)
     float customY = -1.0f;
     int  selectedGpu = 0;     // selected GPU index (0 = first GPU)
+    char extraGpus[1024] = "";        // other GPUs shown below the selected one, "|"-separated names
     char selectedGpuName[256] = "";  // selected GPU name (stable across list order changes)
     int  overlayScale = 100;  // 50..200 % UI scale for all layouts
     int  overlayFont = OVERLAY_FONT_DEFAULT;  // index into the overlay font list (ui/theme.cpp)

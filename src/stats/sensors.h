@@ -53,6 +53,13 @@ extern int   g_cpuSparkN;
 extern float g_gpuSpark[FREQ_SPARK_LEN];
 extern int   g_gpuSparkN;
 
+// Other GPUs the user chose to show as well (GPU page), refreshed by PollOtherGpus.
+struct OtherGpuStats {
+    const char* name = "";
+    float usage = -1.f, tempC = -1.f, vramUsedGB = -1.f, vramTotalGB = -1.f;  // negative = unavailable
+};
+extern std::vector<OtherGpuStats> g_otherGpus;
+
 bool SelectedGpuIsNative();
 bool GpuStatsAvailable();   // any GPU stats for the selected GPU (native or LHWM)
 bool GpuPowerAvailable();
@@ -64,6 +71,7 @@ void ValidateFrequencyPaths();
 void PollClockSensors();
 void PollLHWMStats();       // CPU temperature / power / fan
 void PollGpuStats();        // selected GPU: native first, LHWM fallback
+void PollOtherGpus();       // g_otherGpus, from g_Config.extraGpus
 
 void SelectGpu(int index);  // settings UI
 void InitNativeGpus();      // DXGI list, available before LHWM loads

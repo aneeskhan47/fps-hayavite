@@ -110,6 +110,42 @@ static void DrawMemoryVertical(const char* pctFmt, const char* label, float used
     }
 }
 
+// Extra GPUs (GPU page), labelled GPU2, GPU3, ... after the selected GPU. Usage and temperature
+// always (when available), VRAM when "GPU VRAM Usage" is on, in the chosen memory format.
+static void DrawOtherGpuTempValue(const OtherGpuStats& g)
+{
+    ImGui::TextColored(OvColV(ColorByTemp(g.tempC, true)), "%.0f\xC2\xB0%s",
+                       ToDisplayTemp(g.tempC, g_Config.useFahrenheit), g_Config.useFahrenheit ? "F" : "C");
+}
+
+// Compact layouts: "GPU2 12% 45°C VRAM 8% 0.6/8G". sep draws the separator before each GPU.
+template <typename SepFn>
+static void DrawOtherGpusCompact(const ImVec4& labelCol, float gap, SepFn sep)
+{
+    int n = 2;
+    for (const OtherGpuStats& g : g_otherGpus) {
+        sep();
+        ImGui::TextColored(OvColV(labelCol), "GPU%d", n++);
+        if (g.usage >= 0.f) {
+            ImGui::SameLine(0, gap);
+            ImGui::TextColored(OvColV(ColorByLoad(g.usage)), "%.0f%%", g.usage);
+        }
+        if (g.tempC > 0.f) {
+            ImGui::SameLine(0, gap);
+            DrawOtherGpuTempValue(g);
+        }
+        if (g_Config.showVRAM && g.vramTotalGB > 0.f && g.vramUsedGB >= 0.f) {
+            ImGui::SameLine(0, gap);
+            DrawMemoryCompact("VRAM %.0f%% %.1f/%.0fG", "VRAM %.0f%%", "VRAM %.1f/%.0fG", g.vramUsedGB,
+                              g.vramTotalGB, g_Config.vramDisplay);
+        }
+        if (g.usage < 0.f && g.tempC <= 0.f) {
+            ImGui::SameLine(0, gap);
+            ImGui::TextColored(OvColV(kNoValueCol), "---");
+        }
+    }
+}
+
 static bool WantBattery()
 {
     return g_Config.showBattery && g_battery.present && g_battery.percent >= 0;
@@ -338,6 +374,17 @@ static void DrawSteamLayout(const OverlayLayoutCtx& c)
         }
     }
 
+    if (!g_otherGpus.empty()) {
+        DrawOtherGpusCompact(labGpu, hsTight, [&] {
+            if (needSep) {
+                ImGui::SameLine(0, hs);
+                ImGui::TextColored(OvColV(sepC), "|");
+                ImGui::SameLine(0, hs);
+            }
+            needSep = true;
+        });
+    }
+
     if (g_Config.showRAM) {
         if (needSep) {
             ImGui::SameLine(0, hs);
@@ -543,6 +590,12 @@ static void DrawHorizontalLayout(const OverlayLayoutCtx& c)
         }
     }
     
+    // Other GPUs
+    DrawOtherGpusCompact(ImVec4(.78f, .78f, .82f, 1), 4.f * ovSc, [&] {
+        if (needSep) { ImGui::SameLine(); ImGui::TextColored(OvColV(ImVec4(.35f,.35f,.40f,1)), " | "); ImGui::SameLine(); }
+        needSep = true;
+    });
+
     // RAM
     if (g_Config.showRAM) {
         if (needSep) { ImGui::SameLine(); ImGui::TextColored(OvColV(ImVec4(.35f,.35f,.40f,1)), " | "); ImGui::SameLine(); }
@@ -746,6 +799,30 @@ static void DrawVerticalLayout(const OverlayLayoutCtx& c)
                               ImVec2(130.f * ovSc, 24.f * ovSc));
             }
             needSep = true;
+        }
+    }
+
+    // Other GPUs: one block each, like the selected GPU's (usage, temperature, VRAM, name)
+    {
+        int n = 2;
+        for (const OtherGpuStats& g : g_otherGpus) {
+            if (needSep) { ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing(); }
+            needSep = true;
+            if (g.usage >= 0.f)
+                ImGui::TextColored(OvColV(ColorByLoad(g.usage)), "GPU%d %.0f%%", n, g.usage);
+            else
+                ImGui::TextColored(OvCol(.82f, .82f, .88f, 1), "GPU%d", n);
+            ImGui::SameLine();
+            if (g.tempC > 0.f) DrawOtherGpuTempValue(g);
+            else if (g.usage < 0.f) ImGui::TextColored(OvColV(kNoValueCol), "---");
+            else ImGui::NewLine();
+            if (g_Config.showVRAM && g.vramTotalGB > 0.f && g.vramUsedGB >= 0.f)
+                DrawMemoryVertical("VRAM %.0f%%", "VRAM", g.vramUsedGB, g.vramTotalGB, g_Config.vramDisplay,
+                                   " %.1f / %.0f GB");
+            ImGui::SetWindowFontScale(0.82f * ovSc);
+            ImGui::TextColored(OvColV(ImVec4(.42f, .42f, .48f, 1)), "  %s", g.name);
+            ImGui::SetWindowFontScale(ovSc);
+            n++;
         }
     }
 

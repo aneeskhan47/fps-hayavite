@@ -53,4 +53,10 @@ void SetActiveAdapter(int index);
 
 Sample GetSample();
 
+// Other adapters to sample once per second (usage, temperature, VRAM, power, fan; no clock), for
+// showing several GPUs at once. Indices into Adapters(); an empty list stops it.
+void SetExtraAdapters(const std::vector<int>& indices);
+// Latest readings of an adapter passed to SetExtraAdapters (all negative until the first).
+Sample GetAdapterSample(int index);
+
 } // namespace gpu

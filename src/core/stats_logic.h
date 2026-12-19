@@ -44,5 +44,11 @@ struct BatteryReading {
     bool pluggedIn = false;  // on AC power
     bool charging  = false;
 };
+
+// "|"-separated GPU name list (extra GPUs shown on the overlay). Names never contain '|'.
+bool NameListContains(const char* list, const char* name);
+// Adds or removes name; returns false (list unchanged) if the result would not fit in cap.
+bool NameListSet(char* list, size_t cap, const char* name, bool present);
+
 BatteryReading ParsePowerStatus(unsigned char acLineStatus, unsigned char batteryFlag,
                                 unsigned char lifePercent);

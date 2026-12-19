@@ -46,6 +46,7 @@ std::atomic<bool> g_lhwmInitFinished{false};
 
 static const char* kNativeGpuClockPath = "native:gpu-core";
 gpu::Sample g_gpuNative;  // latest native readings for the selected GPU (refreshed each frame)
+std::vector<OtherGpuStats> g_otherGpus;
 
 bool SelectedGpuIsNative()
 {
@@ -164,6 +165,35 @@ void PollGpuStats()
     g_gpuFanRpm = s.fanRpm      >= 0.f ? s.fanRpm      : LhwmReadOr(g_lhwmGpuFanPath, g_gpuFanRpm);
 }
 
+// The other GPUs ticked on the GPU page (never the selected one): native readings where the
+// adapter has them, LHWM sensors for the rest.
+void PollOtherGpus()
+{
+    std::vector<int> listIdx;
+    std::vector<int> nativeIdx;
+    for (int i = 0; i < g_gpuCount; i++) {
+        if (i == g_Config.selectedGpu || !NameListContains(g_Config.extraGpus, g_gpuList[i].name)) continue;
+        listIdx.push_back(i);
+        if (g_gpuList[i].nativeIndex >= 0) nativeIdx.push_back(g_gpuList[i].nativeIndex);
+    }
+    gpu::SetExtraAdapters(nativeIdx);
+
+    std::vector<OtherGpuStats> out;
+    for (int i : listIdx) {
+        const GpuInfo& g = g_gpuList[i];
+        const gpu::Sample s = g.nativeIndex >= 0 ? gpu::GetAdapterSample(g.nativeIndex) : gpu::Sample{};
+        OtherGpuStats o;
+        o.name  = g.name;
+        o.usage = s.usagePct >= 0.f ? s.usagePct : LhwmReadOr(g.loadPath, -1.f);
+        o.tempC = s.tempC    >= 0.f ? s.tempC    : LhwmReadOr(g.tempPath, -1.f);
+        const float usedMb  = LhwmReadOr(g.vramUsedPath, -1.f);
+        const float totalMb = LhwmReadOr(g.vramTotalPath, -1.f);
+        o.vramUsedGB  = s.vramUsedGB  >= 0.f ? s.vramUsedGB  : (usedMb  >= 0.f ? usedMb  / 1024.f : -1.f);
+        o.vramTotalGB = s.vramTotalGB >= 0.f ? s.vramTotalGB : (totalMb >= 0.f ? totalMb / 1024.f : -1.f);
+        out.push_back(o);
+    }
+    g_otherGpus.swap(out);
+}
 
 MetricState GpuMetricState(bool nativeHas, bool lhwmHas)
 {

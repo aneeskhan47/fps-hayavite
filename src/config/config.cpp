@@ -291,6 +291,7 @@ void LoadConfig(OverlayConfig& cfg)
     // GPU selection
     cfg.selectedGpu   = ReadIniInt("GPU", "selectedGpu", 0);
     ReadIniStr("GPU", "selectedGpuName", cfg.selectedGpuName, sizeof(cfg.selectedGpuName));
+    ReadIniStr("GPU", "extraGpus", cfg.extraGpus, sizeof(cfg.extraGpus));
 
     // Clamp values to valid ranges
     if (cfg.position < POS_TOP_LEFT || cfg.position > POS_BOTTOM_RIGHT) cfg.position = POS_TOP_LEFT;
@@ -401,6 +402,7 @@ void SaveConfig(const OverlayConfig& cfg)
     // GPU selection
     WriteIniInt("GPU", "selectedGpu", cfg.selectedGpu);
     WriteIniStr("GPU", "selectedGpuName", cfg.selectedGpuName);
+    WriteIniStr("GPU", "extraGpus", cfg.extraGpus);
 
     WriteIniStr("App", "language", cfg.language);
     WriteIniInt("App", "settingsTab", cfg.settingsTab);
