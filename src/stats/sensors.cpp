@@ -97,12 +97,12 @@ void ValidateFrequencyPaths()
 void PollClockSensors()
 {
     try {
-        if (g_lhwmAvailable && g_Config.showCpuFreq && g_Config.cpuFreqPath[0])
+        if (g_lhwmAvailable && (g_Config.showCpuFreq || g_Config.TrayWants(TRAY_CPU_CLOCK)) && g_Config.cpuFreqPath[0])
             g_cpuClockMHz = LHWM::GetSensorValue(std::string(g_Config.cpuFreqPath));
         else
             g_cpuClockMHz = 0.f;
 
-        if (g_Config.showGpuCoreFreq && GpuClockAvailable()) {
+        if ((g_Config.showGpuCoreFreq || g_Config.TrayWants(TRAY_GPU_CLOCK)) && GpuClockAvailable()) {
             if (IsNativeClockPath(g_Config.gpuCoreFreqPath)) {
                 const float mhz = gpu::GetSample().coreClockMHz;  // sampled every 125 ms off-thread
                 g_gpuCoreClockMHz = mhz > 0.f ? mhz : 0.f;

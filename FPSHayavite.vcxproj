@@ -105,6 +105,8 @@
     <ClCompile Include="src\app\window.cpp" />
     <ClCompile Include="src\config\config.cpp" />
     <ClCompile Include="src\core\format.cpp" />
+    <ClCompile Include="src\core\tray_format.cpp" />
+    <ClCompile Include="src\app\tray_stats.cpp" />
     <ClCompile Include="src\core\sensor_names.cpp" />
     <ClCompile Include="src\core\stats_logic.cpp" />
     <ClCompile Include="src\core\version_util.cpp" />
@@ -158,6 +160,8 @@
     <ClInclude Include="src\app\window.h" />
     <ClInclude Include="src\config\config.h" />
     <ClInclude Include="src\core\format.h" />
+    <ClInclude Include="src\core\tray_format.h" />
+    <ClInclude Include="src\app\tray_stats.h" />
     <ClInclude Include="src\core\sensor_names.h" />
     <ClInclude Include="src\core\stats_logic.h" />
     <ClInclude Include="src\core\version_util.h" />

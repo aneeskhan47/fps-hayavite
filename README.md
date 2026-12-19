@@ -47,6 +47,7 @@ A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while
 - **Three layouts** — **Vertical** stack, **horizontal** compact one-liner, or a **Steam-style** bar
 - **Colors, font and thresholds** — Pick every overlay color (values, warning / critical, labels, power, fan, graphs, time, process), the warning / critical thresholds for FPS, usage and CPU / GPU temperature, the overlay font, and a shadow or outline for readability
 - **Several GPUs at once** — Besides the selected GPU, show any other GPUs (e.g. an iGPU or a second card) as GPU2, GPU3... with usage, temperature and VRAM
+- **Live tray icons** — Show any stat (FPS, CPU / GPU usage, temperature, power, clock, fan, VRAM, RAM, battery) as a number in the system tray: one icon with every stat in its tooltip, or one icon per stat, colored by your warning / critical thresholds. Can run with the overlay hidden (tray icons only)
 - **Temperature units** — Celsius or Fahrenheit
 - **Process label** — Shows which process is used for the FPS / game name line
 - **Position & opacity** — Corners or drag-to-place; opacity for the overlay

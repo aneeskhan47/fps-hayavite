@@ -271,3 +271,49 @@ TEST_CASE(Config_ThemeRejectsBadValues)
     CHECK_EQ(c.overlayFont, OVERLAY_FONT_DEFAULT);
     CHECK_EQ(c.textEffect, TEXT_EFFECT_NONE);
 }
+
+TEST_CASE(Config_TrayRoundTrip)
+{
+    TempConfigDir tmp;
+    OverlayConfig fresh;
+    LoadConfig(fresh);  // defaults: off, combined, CPU / GPU usage and temperature ticked
+    CHECK(!fresh.trayIcons);
+    CHECK_EQ(fresh.trayMode, TRAY_MODE_COMBINED);
+    CHECK(fresh.trayStat[TRAY_CPU_USAGE] && fresh.trayStat[TRAY_CPU_TEMP]);
+    CHECK(fresh.trayStat[TRAY_GPU_USAGE] && fresh.trayStat[TRAY_GPU_TEMP]);
+    CHECK(!fresh.trayStat[TRAY_FPS]);
+    CHECK(!fresh.TrayWants(TRAY_CPU_USAGE));  // ticked but the feature is off
+
+    OverlayConfig a = fresh;
+    a.trayIcons = true;
+    a.trayMode = TRAY_MODE_SEPARATE;
+    a.trayStat[TRAY_CPU_TEMP] = false;
+    a.trayStat[TRAY_FPS] = true;
+    a.trayPrimary = TRAY_FPS;
+    a.trayBackground = false;
+    a.trayOnly = true;
+    SaveConfig(a);
+
+    OverlayConfig b;
+    LoadConfig(b);
+    CHECK(b.trayIcons);
+    CHECK_EQ(b.trayMode, TRAY_MODE_SEPARATE);
+    CHECK(!b.trayStat[TRAY_CPU_TEMP]);
+    CHECK(b.trayStat[TRAY_FPS]);
+    CHECK_EQ(b.trayPrimary, (int)TRAY_FPS);
+    CHECK(!b.trayBackground);
+    CHECK(b.trayOnly);
+    CHECK(b.TrayWants(TRAY_FPS));
+    CHECK(!b.TrayWants(TRAY_CPU_TEMP));
+}
+
+TEST_CASE(Config_TrayRejectsBadValues)
+{
+    TempConfigDir tmp;
+    tmp.Set("Tray", "mode", "7");
+    tmp.Set("Tray", "primary", "99");
+    OverlayConfig c;
+    LoadConfig(c);
+    CHECK_EQ(c.trayMode, TRAY_MODE_COMBINED);
+    CHECK_EQ(c.trayPrimary, (int)TRAY_CPU_USAGE);
+}

@@ -1,5 +1,7 @@
 #include "ui/overlay_window.h"
 
+#include "app/tray_stats.h"
+
 #include "app/app.h"
 #include "app/window.h"
 #include "config/config.h"
@@ -860,7 +862,15 @@ void RunOverlayFrame()
         wasVisible = g_OvlVisible;
     }
 
-    if (!g_OvlVisible) { Sleep(50); return; }
+    if (!g_OvlVisible) {
+        // Hidden: keep the tray icons live (stats are only read while something shows them).
+        if (g_Config.trayIcons) {
+            UpdateLiveStats();
+            UpdateTrayStats();
+        }
+        Sleep(50);
+        return;
+    }
 
     // ── Stay above the game ──
     // Re-assert topmost whenever another window comes to the foreground (a game being started
@@ -881,6 +891,7 @@ void RunOverlayFrame()
 
     // ── Tracked process, CPU / GPU / RAM readings ──
     UpdateLiveStats();
+    UpdateTrayStats();
     const float cpuUsage = g_cpuUsage;
     const float ramUsed  = g_ramUsed;
     const float ramTotal = g_ramTotal;

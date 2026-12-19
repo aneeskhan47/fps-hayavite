@@ -1,6 +1,7 @@
 #include "app/window.h"
 
 #include "app/app.h"
+#include "app/tray_stats.h"
 #include "app/update_checker.h"
 #include "config/config.h"
 #include "locale/locale.h"
@@ -54,6 +55,8 @@ void RemoveTrayIcon() { Shell_NotifyIcon(NIM_DELETE, &g_nid); }
 
 void UpdateTrayTooltip()
 {
+    // The combined stat icon owns the app icon (number + stats tooltip, incl. the update notice).
+    if (TrayStatsOwnAppIcon()) { InvalidateTrayStats(false); return; }
     if (g_updateAvailable) {
         snprintf(g_nid.szTip, sizeof(g_nid.szTip), "%s",
                  locale::TF("FPS Hayavite - Update available! (%s)", g_latestVersion));
@@ -199,6 +202,9 @@ void SwitchToOverlay()
         wa.left, wa.top, w, h, nullptr, nullptr, g_hInstance, nullptr);
 
     SetLayeredWindowAttributes(g_hwnd, RGB(0,0,0), 255, LWA_ALPHA);
+    // Explorer (not elevated) broadcasts TaskbarCreated when it restarts; UIPI drops it for an
+    // elevated window unless allowed. Needed to put the tray icons back.
+    ChangeWindowMessageFilterEx(g_hwnd, RegisterWindowMessage(TEXT("TaskbarCreated")), MSGFLT_ALLOW, nullptr);
     MARGINS m = { -1 }; DwmExtendFrameIntoClientArea(g_hwnd, &m);
 
     InitBackends();
@@ -209,12 +215,14 @@ void SwitchToOverlay()
     StartFpsCapture();
 
     g_Mode       = MODE_OVERLAY;
-    g_OvlVisible = true;
+    // "Tray icons only": run with the overlay hidden (tray menu / toggle hotkey shows it).
+    g_OvlVisible = !(g_Config.trayIcons && g_Config.trayOnly);
 }
 
 void SwitchToConfig()
 {
     StopFpsCapture();
+    RemoveTrayStats();
     RemoveTrayIcon();
     ShutdownBackends();
     DestroyWindow(g_hwnd);
@@ -251,6 +259,15 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     if (ImGui_ImplWin32_WndProcHandler(hWnd, msg, wParam, lParam))
         return true;
+
+    static const UINT s_taskbarCreated = RegisterWindowMessage(TEXT("TaskbarCreated"));
+    if (msg == s_taskbarCreated && s_taskbarCreated != 0) {
+        if (g_Mode == MODE_OVERLAY) {  // Explorer restarted: the tray is empty again
+            AddTrayIcon();
+            InvalidateTrayStats(true);
+        }
+        return 0;
+    }
 
     switch (msg)
     {

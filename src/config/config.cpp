@@ -277,6 +277,16 @@ void LoadConfig(OverlayConfig& cfg)
     cfg.textEffect  = ReadIniInt("Font", "textEffect", TEXT_EFFECT_NONE);
     LoadTheme(cfg.theme);
 
+    cfg.trayIcons = ReadIniInt("Tray", "enabled", 0) != 0;
+    cfg.trayMode  = ReadIniInt("Tray", "mode", TRAY_MODE_COMBINED);
+    if (cfg.trayMode != TRAY_MODE_SEPARATE) cfg.trayMode = TRAY_MODE_COMBINED;
+    for (int i = 0; i < TRAY_STAT_COUNT; i++)
+        cfg.trayStat[i] = ReadIniInt("Tray", TrayStatIniKey(i), cfg.trayStat[i] ? 1 : 0) != 0;
+    cfg.trayPrimary = ReadIniInt("Tray", "primary", TRAY_CPU_USAGE);
+    if (cfg.trayPrimary < 0 || cfg.trayPrimary >= TRAY_STAT_COUNT) cfg.trayPrimary = TRAY_CPU_USAGE;
+    cfg.trayBackground = ReadIniInt("Tray", "background", 1) != 0;
+    cfg.trayOnly       = ReadIniInt("Tray", "trayOnly", 0) != 0;
+
     ReadIniStr("App", "language", cfg.language, sizeof(cfg.language));
     if (cfg.language[0] == '\0')
         snprintf(cfg.language, sizeof(cfg.language), "en-US");
@@ -393,6 +403,13 @@ void SaveConfig(const OverlayConfig& cfg)
     WriteIniInt("Font", "overlayFont", cfg.overlayFont);
     WriteIniInt("Font", "textEffect", cfg.textEffect);
     SaveTheme(cfg.theme);
+    WriteIniInt("Tray", "enabled", cfg.trayIcons ? 1 : 0);
+    WriteIniInt("Tray", "mode", cfg.trayMode);
+    for (int i = 0; i < TRAY_STAT_COUNT; i++)
+        WriteIniInt("Tray", TrayStatIniKey(i), cfg.trayStat[i] ? 1 : 0);
+    WriteIniInt("Tray", "primary", cfg.trayPrimary);
+    WriteIniInt("Tray", "background", cfg.trayBackground ? 1 : 0);
+    WriteIniInt("Tray", "trayOnly", cfg.trayOnly ? 1 : 0);
     
     // Hotkeys
     WriteIniInt("Hotkeys", "toggleKey", cfg.toggleKey);

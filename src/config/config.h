@@ -5,12 +5,15 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "core/tray_format.h"
+
 enum SettingsTab {
     SETTINGS_TAB_DISPLAY = 0,
     SETTINGS_TAB_GPU,
     SETTINGS_TAB_FREQUENCY,
     SETTINGS_TAB_APPEARANCE,
     SETTINGS_TAB_COLORS,
+    SETTINGS_TAB_TRAY,
     SETTINGS_TAB_TEMPERATURE,
     SETTINGS_TAB_HOTKEYS,
     SETTINGS_TAB_STARTUP,
@@ -45,6 +48,11 @@ enum SettingsTab {
 #define OVERLAY_FONT_COUNT    7
 
 // Text effect drawn under overlay text for readability over bright game scenes
+// Tray icon layout: one icon (the app's own) showing one stat with all of them in its tooltip,
+// or one icon per stat.
+#define TRAY_MODE_COMBINED  0
+#define TRAY_MODE_SEPARATE  1
+
 #define TEXT_EFFECT_NONE    0
 #define TEXT_EFFECT_SHADOW  1
 #define TEXT_EFFECT_OUTLINE 2
@@ -110,6 +118,16 @@ struct OverlayConfig {
     int  overlayFont = OVERLAY_FONT_DEFAULT;  // index into the overlay font list (ui/theme.cpp)
     int  textEffect = TEXT_EFFECT_NONE;       // TEXT_EFFECT_*
     OverlayTheme theme;
+
+    // Live stat tray icons (Tray Icons page)
+    bool trayIcons = false;
+    int  trayMode = TRAY_MODE_COMBINED;  // TRAY_MODE_*
+    // which stats; default CPU / GPU usage and temperature (order of TrayStat, checked below)
+    bool trayStat[TRAY_STAT_COUNT] = { false, true, true, false, false, false, true, true };
+    int  trayPrimary = TRAY_CPU_USAGE;   // stat drawn on the combined icon
+    bool trayBackground = true;          // dark rounded square behind the number
+    bool trayOnly = false;               // start with the overlay hidden (tray icons only)
+    bool TrayWants(int stat) const { return trayIcons && stat >= 0 && stat < TRAY_STAT_COUNT && trayStat[stat]; }
     bool showCpuPower = false;
     bool showGpuPower = false;
     bool showCpuFan = false;
@@ -149,3 +167,6 @@ void SaveConfig(const OverlayConfig& cfg);
 
 bool HasWelcomeBeenShown();
 void MarkWelcomeShown();
+
+static_assert(TRAY_CPU_USAGE == 1 && TRAY_CPU_TEMP == 2 && TRAY_GPU_USAGE == 6 && TRAY_GPU_TEMP == 7,
+              "OverlayConfig::trayStat defaults assume this TrayStat order");

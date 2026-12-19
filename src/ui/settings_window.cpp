@@ -133,7 +133,7 @@ void RunSettingsFrame()
     auto drawSidebar = [&]() {
         ImGui::BeginChild("##settings_nav", ImVec2(sideW, bodyH), true);
         const char* tabs[] = {
-            "Display", "GPU", "Frequency", "Appearance", "Colors", "Temperature",
+            "Display", "GPU", "Frequency", "Appearance", "Colors", "Tray Icons", "Temperature",
             "Hotkeys", "Startup", "Language", "About"
         };
         for (int i = 0; i < SETTINGS_TAB_COUNT; ++i) {
@@ -506,7 +506,71 @@ void RunSettingsFrame()
             ImGui::Spacing();
             if (ImGui::Button(locale::T("Reset colors and thresholds"), ImVec2(-1, 0)))
                 th = OverlayTheme{};
-        }        else if (g_Config.settingsTab == SETTINGS_TAB_TEMPERATURE) {
+        }
+        else if (g_Config.settingsTab == SETTINGS_TAB_TRAY) {
+            RtlSectionTitle(locale::T("TRAY ICONS"));
+            ImGui::Spacing();
+            RtlCheckbox(locale::T("  Show live stats in the system tray"), &g_Config.trayIcons);
+            if (ImGui::IsItemHovered())
+                TooltipWrapped(locale::T("The values are drawn as numbers in the notification area, so you can see them at a glance without the overlay."));
+
+            if (!g_Config.trayIcons) ImGui::BeginDisabled();
+            ImGui::Spacing();
+            RtlRadioButton(locale::T("One icon (hover to see all stats)"), &g_Config.trayMode, TRAY_MODE_COMBINED);
+            RtlRadioButton(locale::T("One icon per stat"), &g_Config.trayMode, TRAY_MODE_SEPARATE);
+            if (g_Config.trayMode == TRAY_MODE_COMBINED) {
+                ImGui::Indent(16.f);
+                const int shown = g_Config.trayStat[g_Config.trayPrimary] ? g_Config.trayPrimary : -1;
+                ImGui::SetNextItemWidth(-1);
+                if (ImGui::BeginCombo("##trayprimary", shown >= 0 ? locale::T(TrayStatName(shown)) : locale::T("(pick a stat below)"))) {
+                    for (int s = 0; s < TRAY_STAT_COUNT; s++) {
+                        if (!g_Config.trayStat[s]) continue;
+                        if (ImGui::Selectable(locale::T(TrayStatName(s)), s == g_Config.trayPrimary))
+                            g_Config.trayPrimary = s;
+                    }
+                    ImGui::EndCombo();
+                }
+                RtlMutedText(locale::T("Number shown on the icon; the tooltip lists every stat ticked below."));
+                ImGui::Unindent(16.f);
+            }
+
+            ImGui::Spacing(); ImGui::Spacing();
+            RtlSectionTitle(locale::T("STATS"));
+            ImGui::Spacing();
+            if (ImGui::BeginTable("##traystats", 2, ImGuiTableFlags_SizingStretchSame)) {
+                for (int s = 0; s < TRAY_STAT_COUNT; s++) {
+                    ImGui::TableNextColumn();
+                    ImGui::PushID(s);
+                    const char* hint = nullptr;
+                    if (s == TRAY_CPU_CLOCK && !g_Config.cpuFreqPath[0]) hint = "(set on Frequency page)";
+                    if (s == TRAY_GPU_CLOCK && !g_Config.gpuCoreFreqPath[0]) hint = "(set on Frequency page)";
+                    if (s == TRAY_BATTERY && !g_battery.present) hint = "(no battery)";
+                    if (hint)
+                        RtlCheckboxHint(locale::T(TrayStatName(s)), &g_Config.trayStat[s], locale::T(hint),
+                                        ImVec4(.55f, .55f, .58f, 1));
+                    else
+                        RtlCheckbox(locale::T(TrayStatName(s)), &g_Config.trayStat[s]);
+                    ImGui::PopID();
+                }
+                ImGui::EndTable();
+            }
+            RtlMutedText(locale::T("Numbers turn to your warning / critical colors (Colors page)."));
+
+            ImGui::Spacing(); ImGui::Spacing();
+            RtlSectionTitle(locale::T("OPTIONS"));
+            ImGui::Spacing();
+            RtlCheckbox(locale::T("  Dark background behind the number"), &g_Config.trayBackground);
+            if (ImGui::IsItemHovered())
+                TooltipWrapped(locale::T("Off: the number gets a thin dark outline instead, for a cleaner look on dark taskbars."));
+            RtlCheckbox(locale::T("  Start with the overlay hidden (tray icons only)"), &g_Config.trayOnly);
+            if (ImGui::IsItemHovered())
+                TooltipWrapped(locale::T("Show it again from the tray menu or with the toggle hotkey."));
+            if (!g_Config.trayIcons) ImGui::EndDisabled();
+
+            ImGui::Spacing();
+            RtlMutedText(locale::T("Windows may put new icons in the hidden icons area (^). Drag them onto the taskbar, or turn them on in Settings > Personalization > Taskbar > Other system tray icons."));
+        }
+        else if (g_Config.settingsTab == SETTINGS_TAB_TEMPERATURE) {
             RtlSectionTitle(locale::T("TEMPERATURE"));
             ImGui::Spacing();
             int tempUnit = g_Config.useFahrenheit ? 1 : 0;

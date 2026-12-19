@@ -34,6 +34,7 @@
 #include "app/pawnio.h"
 #include "app/update_checker.h"
 #include "app/window.h"
+#include "app/tray_stats.h"
 #include "config/config.h"
 #include "gpu/gpu_native.h"
 #include "locale/locale.h"
@@ -224,7 +225,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
     // ═══ Cleanup ═══
     SaveConfig(g_Config);  // Save settings before exit
     StopFpsCapture();
-    if (g_Mode == MODE_OVERLAY) RemoveTrayIcon();
+    if (g_Mode == MODE_OVERLAY) { RemoveTrayStats(); RemoveTrayIcon(); }
     ReleaseHeaderIconTextures();
     ImGui_ImplDX11_Shutdown();
     ImGui_ImplWin32_Shutdown();

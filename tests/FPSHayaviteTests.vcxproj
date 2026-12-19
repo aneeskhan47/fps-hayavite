@@ -75,6 +75,7 @@
   <ItemGroup>
     <ClCompile Include="..\src\config\config.cpp" />
     <ClCompile Include="..\src\core\format.cpp" />
+    <ClCompile Include="..\src\core\tray_format.cpp" />
     <ClCompile Include="..\src\core\sensor_names.cpp" />
     <ClCompile Include="..\src\core\stats_logic.cpp" />
     <ClCompile Include="..\src\core\version_util.cpp" />
@@ -86,6 +87,7 @@
     <ClCompile Include="test_main.cpp" />
     <ClCompile Include="test_config.cpp" />
     <ClCompile Include="test_format.cpp" />
+    <ClCompile Include="test_tray_format.cpp" />
     <ClCompile Include="test_frame_window.cpp" />
     <ClCompile Include="test_sensor_names.cpp" />
     <ClCompile Include="test_stats_logic.cpp" />
