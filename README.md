@@ -38,7 +38,7 @@ A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while
 - **FPS** — Real in-game framerate captured with Intel **PresentMon**'s PresentData library (DirectX 9–12, OpenGL, Vulkan)
 - **Frame time & lows** — Optional **frame time (ms)**, **1% / 0.1% low FPS** (99th / 99.9th percentile frame time over the last 5–120 s, resettable with a hotkey) and a **frame time graph**
 - **CPU** — Usage, temperature, optional **power draw (W)**, optional **fan speed (RPM)**, and optional **clock (MHz)** with a minimal sparkline; pick the LHWM clock sensor in settings
-- **GPU** — Usage, temperature, optional **power draw (W)**, and optional **fan speed (RPM)** (NVIDIA, AMD, Intel) read natively through **NVML**, **D3DKMT** and **PDH** (the same counters Task Manager uses), with **LibreHardwareMonitor** as fallback
+- **GPU** — Usage, temperature, optional **power draw (W)**, and optional **fan speed (RPM)** (NVIDIA, AMD, Intel) read natively through each vendor's own driver library (**NVML** for NVIDIA, **ADLX** for AMD RDNA and newer, **IGCL** for Intel Arc and newer), plus **D3DKMT** and **PDH** (the same counters Task Manager uses), with **LibreHardwareMonitor** as fallback for older GPUs
 - **GPU core clock** — Optional **core frequency (MHz)** with a minimal sparkline; pick the native clock or an LHWM clock sensor for the **selected GPU**
 - **Multi-GPU** — Detect all GPUs (listed instantly from DXGI) and choose which one to monitor
 - **VRAM** — Memory usage as percent and used / total GB, percent only, or GB only
@@ -181,6 +181,8 @@ Unit tests (`tests\`, self-contained, no extra dependency) cover the UI-free cod
 - [Dear ImGui](https://github.com/ocornut/imgui) — Immediate mode GUI
 - [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) — Cross-vendor hardware monitoring
 - [lhwm-cpp-wrapper](https://gitlab.com/OpenRGBDevelopers/lhwm-wrapper) — C++ wrapper for LibreHardwareMonitor
+- [AMD ADLX](https://github.com/GPUOpen-LibrariesAndSDKs/ADLX) — AMD GPU telemetry (headers, MIT)
+- [Intel IGCL](https://github.com/intel/drivers.gpu.control-library) — Intel GPU telemetry (header and loader)
 - [RTLScript](https://github.com/neondigital/RTLScript) — RTLScript library for RTL language support.
 - [PresentMon](https://github.com/GameTechDev/PresentMon) (PresentData, v2.3.1, MIT) — ETW frame capture and analysis
 - DirectX 11 SDK (Windows SDK)
@@ -196,7 +198,7 @@ fps-overlay/
 │   ├── core/           # Pure logic (formatting, sensor names, GPU selection, parsing) — unit tested
 │   ├── stats/          # CPU usage, WMI temperature, LHWM scan, GPU/CPU sensors, live readings
 │   ├── fps/            # Game FPS capture (PresentMon PresentData) and FPS window math
-│   ├── gpu/            # Native GPU telemetry (NVML, D3DKMT, PDH)
+│   ├── gpu/            # Native GPU telemetry (NVML, ADLX, IGCL, D3DKMT, PDH)
 │   ├── ui/             # Theme, shared widgets, settings window, overlay layouts
 │   ├── locale/         # Translations and RTL text shaping
 │   └── resource.rc     # Windows resources (icon, version info)
@@ -226,7 +228,7 @@ fps-overlay/
 - **UI:** Dear ImGui
 - **FPS Tracking:** Windows ETW (Event Tracing for Windows) analysed by Intel PresentMon's PresentData library
 - **CPU Stats:** LibreHardwareMonitor 
-- **GPU Stats:** NVML (NVIDIA), D3DKMT adapter perf data and PDH GPU counters (vendor neutral), LibreHardwareMonitor as fallback
+- **GPU Stats:** NVML (NVIDIA), ADLX (AMD), IGCL (Intel), D3DKMT adapter perf data and PDH GPU counters (vendor neutral), LibreHardwareMonitor as fallback
 - **Windowing:** Win32 API (layered transparent window)\
 
 ## Credits

@@ -88,6 +88,8 @@
     <ClCompile Include="test_config.cpp" />
     <ClCompile Include="test_format.cpp" />
     <ClCompile Include="test_tray_format.cpp" />
+    <ClCompile Include="test_gpu_vendor.cpp" />
+    <ClCompile Include="..\src\gpu\gpu_vendor.cpp" />
     <ClCompile Include="test_frame_window.cpp" />
     <ClCompile Include="test_sensor_names.cpp" />
     <ClCompile Include="test_stats_logic.cpp" />

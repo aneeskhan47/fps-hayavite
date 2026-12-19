@@ -1,6 +1,7 @@
 // Native GPU telemetry — see gpu_native.h.
 
 #include "gpu_native.h"
+#include "gpu_vendor.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -202,6 +203,8 @@ struct AdapterState {
     bool  kmtPerf = false;        // adapter perf data query works
     bool  fanSeen = false;        // driver reported a non-zero fan speed at least once
     nvmlDevice_t nvml = nullptr;
+    void* adlx = nullptr;         // AMD device (gpu_adlx.cpp)
+    void* igcl = nullptr;         // Intel device (gpu_igcl.cpp)
     bool  pciKnown = false;       // physical PCI location reported by the driver
     UINT  pciBus = 0, pciDev = 0, pciFn = 0;
 };
@@ -318,6 +321,14 @@ float ReadCoreClockMHz(const AdapterState& st)
         unsigned int mhz = 0;
         if (g_nvml.GetClockInfo(st.nvml, NVML_CLOCK_GRAPHICS_, &mhz) == NVML_SUCCESS_) return (float)mhz;
     }
+    if (adlx::HasClock(st.adlx)) {
+        const float mhz = adlx::ReadClockMHz(st.adlx);
+        if (mhz > 0.f) return mhz;
+    }
+    if (igcl::HasClock(st.igcl)) {
+        const float mhz = igcl::ReadClockMHz(st.igcl);
+        if (mhz > 0.f) return mhz;
+    }
     if (st.node3D >= 0) {
         KmtNodePerfData nd = {};
         nd.NodeOrdinal = (UINT32)st.node3D;
@@ -365,6 +376,18 @@ void ReadSlow(const Adapter& a, AdapterState& st, Sample& s)
         unsigned int mw = 0;
         if (g_nvml.GetPowerUsage && g_nvml.GetPowerUsage(st.nvml, &mw) == NVML_SUCCESS_)
             s.powerW = (float)mw / 1000.f;
+    }
+
+    // AMD (ADLX) and Intel (IGCL): whatever the driver reports overrides the generic readings.
+    VendorReading v;
+    const bool vendor = (st.adlx && adlx::Read(st.adlx, v)) || (st.igcl && igcl::Read(st.igcl, v));
+    if (vendor) {
+        if (v.usagePct    >= 0.f) s.usagePct    = v.usagePct;
+        if (v.tempC       >= 0.f) s.tempC       = v.tempC;
+        if (v.powerW      >= 0.f) s.powerW      = v.powerW;
+        if (v.fanRpm      >= 0.f) s.fanRpm      = v.fanRpm;
+        if (v.vramUsedGB  >= 0.f) s.vramUsedGB  = v.vramUsedGB;
+        if (v.vramTotalGB >= 0.f) s.vramTotalGB = v.vramTotalGB;
     }
 }
 
@@ -465,7 +488,15 @@ void EnumerateAdapters()
 void ProbeAdapters()
 {
     const bool kmt = LoadKmt();
+    int amdCount = 0, intelCount = 0;
+    for (const Adapter& a : g_adapters) {
+        if (a.vendorId == 0x1002) amdCount++;
+        if (a.vendorId == 0x8086) intelCount++;
+    }
     const bool nvml = LoadNvml();
+    // Each vendor library only when that vendor's GPU is present (they are not free to load).
+    const bool adlxOk = amdCount > 0 && adlx::Load();
+    const bool igclOk = intelCount > 0 && igcl::Load();
 
     // NVML devices by PCI location, matched to adapters through D3DKMT's adapter address.
     struct NvDev { unsigned bus, device; nvmlDevice_t h; bool used; };
@@ -542,8 +573,16 @@ void ProbeAdapters()
         if (unused == 1) { only->used = true; st.nvml = only->h; }
     }
     for (size_t i = 0; i < g_adapters.size(); i++) {
-        g_adapters[i].hasNvml  = g_state[i].nvml != nullptr;
-        g_adapters[i].hasClock = (g_state[i].nvml && g_nvml.GetClockInfo) || g_state[i].node3D >= 0;
+        const Adapter& a = g_adapters[i];
+        AdapterState& st = g_state[i];
+        if (adlxOk && a.vendorId == 0x1002) st.adlx = adlx::FindDevice(a.luidLow, a.luidHigh, amdCount == 1);
+        if (igclOk && a.vendorId == 0x8086) st.igcl = igcl::FindDevice(a.luidLow, a.luidHigh);
+    }
+    for (size_t i = 0; i < g_adapters.size(); i++) {
+        const AdapterState& st = g_state[i];
+        g_adapters[i].vendorApi = st.nvml ? "NVML" : st.adlx ? "ADLX" : st.igcl ? "IGCL" : "";
+        g_adapters[i].hasClock = (st.nvml && g_nvml.GetClockInfo) || adlx::HasClock(st.adlx) ||
+                                 igcl::HasClock(st.igcl) || st.node3D >= 0;
     }
 
     // Drop shadow adapters: virtual display drivers (e.g. Parsec, Moonlight/Sunshine,
@@ -605,6 +644,8 @@ void Shutdown()
     g_state.clear();
     if (g_pdhQuery) { PdhCloseQuery(g_pdhQuery); g_pdhQuery = nullptr; g_pdhEngine = g_pdhMemory = nullptr; }
     UnloadNvml();
+    adlx::Unload();
+    igcl::Unload();
     g_adapters.clear();
     g_extraWanted.clear();
     g_extraSamples.clear();

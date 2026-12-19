@@ -1,7 +1,10 @@
 // Native GPU telemetry without a kernel driver or the .NET runtime.
 //
 // Sources, best first per metric:
-//   - NVML (nvml.dll, ships with the NVIDIA driver): usage, temperature, VRAM, power, core clock
+//   - The GPU vendor's own library, shipped with its driver (see gpu_vendor.h):
+//       NVIDIA NVML (nvml.dll): usage, temperature, VRAM, power, core clock
+//       AMD ADLX (amdadlx64.dll, RDNA and newer): usage, temperature, VRAM, power, fan, core clock
+//       Intel IGCL (ControlLib.dll, Arc and newer): usage, temperature, VRAM, power, fan, core clock
 //   - D3DKMT adapter / node perf data (WDDM 2.4+, what Task Manager uses): temperature, fan RPM,
 //     3D engine clock — vendor neutral
 //   - PDH "GPU Engine" / "GPU Adapter Memory" counters (what Task Manager uses): usage and
@@ -10,7 +13,7 @@
 //
 // Readings are taken on a background thread so slow sources never stall rendering.
 // Anything a source cannot provide is reported as negative, so callers can fall back
-// (FPS Hayavite falls back to LibreHardwareMonitor sensors).
+// (FPS Hayavite falls back to LibreHardwareMonitor sensors, e.g. on older AMD cards).
 #pragma once
 
 #include <cstdint>
@@ -25,7 +28,7 @@ struct Adapter {
     uint32_t    luidLow  = 0;
     int32_t     luidHigh = 0;
     uint64_t    dedicatedVramBytes = 0;
-    bool        hasNvml  = false;  // matched to an NVML device (NVIDIA)
+    std::string vendorApi;         // vendor library serving it: "NVML", "ADLX", "IGCL" or empty
     bool        hasClock = false;  // a native core clock source exists
 };
 
