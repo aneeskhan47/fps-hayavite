@@ -263,32 +263,38 @@ void CopyTip(NOTIFYICONDATAW& nid, const std::wstring& tip)
 
 std::wstring Utf8(const std::string& s) { return locale::ToWide(s.c_str()); }
 
+// Tooltip value with unit; VRAM / RAM also get the amount: "46%  7.3 / 15.9 GB".
 std::string TooltipValue(int s)
 {
     char buf[32];
     FormatTrayTooltipValue(s, DisplayValue(s), g_Config.useFahrenheit, buf, sizeof(buf));
-    return buf;
+    std::string v = buf;
+    if (StatValue(s) >= 0.f && (s == TRAY_VRAM || s == TRAY_RAM)) {
+        char gb[32];
+        if (s == TRAY_VRAM) FormatTrayMemoryGB(g_vramUsed, g_vramTotal, gb, sizeof(gb));
+        else                FormatTrayMemoryGB(g_ramUsed, g_ramTotal, gb, sizeof(gb));
+        if (gb[0]) { v += "  "; v += gb; }
+    }
+    return v;
 }
 
-// All selected stats, one line per group: "CPU  12%  55°C  65 W".
+// All selected stats, one line per group: "CPU  12%  55°C  65 W", "RAM  46%  7.3 / 15.9 GB".
 std::wstring CombinedTooltip()
 {
     std::string tip = g_updateAvailable ? locale::TF("FPS Hayavite - Update available! (%s)", g_latestVersion)
                                         : locale::T("FPS Hayavite");
-    const char* groups[] = { "FPS", "CPU", "GPU", "RAM", "Battery" };
+    const char* groups[] = { "FPS", "CPU", "GPU", "VRAM", "RAM", "Battery" };
     for (const char* grp : groups) {
         std::string line;
         for (int s = 0; s < TRAY_STAT_COUNT; s++) {
             if (!g_Config.trayStat[s] || strcmp(TrayStatGroup(s), grp) != 0) continue;
             if (!line.empty()) line += "  ";
-            if (s == TRAY_VRAM) line += "VRAM ";
-            if (s == TRAY_RAM)  line += "RAM ";
             line += TooltipValue(s);
         }
         if (line.empty()) continue;
-        const bool labelled = strcmp(grp, "RAM") == 0;  // VRAM / RAM carry their own labels
         tip += "\n";
-        if (!labelled) { tip += locale::T(grp); tip += "  "; }
+        tip += locale::T(grp);
+        tip += "  ";
         tip += line;
     }
     return Utf8(tip);

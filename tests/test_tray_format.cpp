@@ -64,3 +64,18 @@ TEST_CASE(TrayStat_NamesAndKeysAreUnique)
             CHECK(strcmp(TrayStatIniKey(a), TrayStatIniKey(b)) != 0);
     }
 }
+
+TEST_CASE(TrayMemoryGB_Format)
+{
+    char buf[32];
+    FormatTrayMemoryGB(1.04f, 8.f, buf, sizeof(buf));
+    CHECK_STR(buf, "1.0 / 8 GB");            // whole total: no ".0"
+    FormatTrayMemoryGB(7.32f, 15.93f, buf, sizeof(buf));
+    CHECK_STR(buf, "7.3 / 15.9 GB");
+    FormatTrayMemoryGB(12.f, 31.98f, buf, sizeof(buf));
+    CHECK_STR(buf, "12.0 / 32 GB");
+    FormatTrayMemoryGB(1.f, 0.f, buf, sizeof(buf));
+    CHECK_STR(buf, "");                      // unknown total
+    FormatTrayMemoryGB(-1.f, 8.f, buf, sizeof(buf));
+    CHECK_STR(buf, "");
+}

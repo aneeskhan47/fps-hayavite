@@ -19,7 +19,7 @@ const StatInfo kStats[TRAY_STAT_COUNT] = {
     { "GPU power",        "gpuPower", "GPU" },
     { "GPU clock",        "gpuClock", "GPU" },
     { "GPU fan",          "gpuFan",   "GPU" },
-    { "VRAM usage",       "vram",     "RAM" },
+    { "VRAM usage",       "vram",     "VRAM" },
     { "RAM usage",        "ram",      "RAM" },
     { "Battery",          "battery",  "Battery" },
 };
@@ -72,4 +72,16 @@ void FormatTrayTooltipValue(int stat, float value, bool fahrenheit, char* out, s
     else if (IsPower(stat))                   snprintf(out, outLen, "%.0f W", value);
     else if (stat == TRAY_FPS)                snprintf(out, outLen, "%.0f FPS", value);
     else                                      snprintf(out, outLen, "%.0f%%", value);  // usage, VRAM, RAM, battery
+}
+
+void FormatTrayMemoryGB(float usedGB, float totalGB, char* out, size_t outLen)
+{
+    if (!out || outLen == 0) return;
+    if (!(totalGB > 0.f) || usedGB < 0.f || !std::isfinite(usedGB) || !std::isfinite(totalGB)) {
+        out[0] = '\0';
+        return;
+    }
+    // Whole totals (8 GB cards, 32 GB kits) without a pointless ".0"; RAM usually reports 15.9.
+    const bool wholeTotal = std::fabs(totalGB - std::round(totalGB)) < 0.05f;
+    snprintf(out, outLen, wholeTotal ? "%.1f / %.0f GB" : "%.1f / %.1f GB", usedGB, totalGB);
 }
