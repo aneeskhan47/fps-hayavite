@@ -52,3 +52,42 @@ TEST_CASE(FormatClockTime_RespectsBufferSize)
     FormatClockTime(13, 5, 9, false, true, "AM", "PM", untouched, 0);
     CHECK_STR(untouched, "xxx");
 }
+
+TEST_CASE(LevelAbove_LoadAndTemperature)
+{
+    CHECK_EQ(LevelAbove(50.f, 70.f, 90.f), LEVEL_NORMAL);
+    CHECK_EQ(LevelAbove(70.f, 70.f, 90.f), LEVEL_NORMAL);     // "above", not "at"
+    CHECK_EQ(LevelAbove(70.5f, 70.f, 90.f), LEVEL_WARN);
+    CHECK_EQ(LevelAbove(95.f, 70.f, 90.f), LEVEL_CRITICAL);
+}
+
+TEST_CASE(LevelBelow_Fps)
+{
+    CHECK_EQ(LevelBelow(144.f, 60.f, 30.f), LEVEL_NORMAL);
+    CHECK_EQ(LevelBelow(60.f, 60.f, 30.f), LEVEL_NORMAL);
+    CHECK_EQ(LevelBelow(45.f, 60.f, 30.f), LEVEL_WARN);
+    CHECK_EQ(LevelBelow(29.9f, 60.f, 30.f), LEVEL_CRITICAL);
+}
+
+TEST_CASE(HexColor_ParseAndFormat)
+{
+    uint32_t rgb = 0;
+    CHECK(ParseHexColor("#FF8000", &rgb));
+    CHECK_EQ(rgb, (uint32_t)0xFF8000);
+    CHECK(ParseHexColor("00ff7f", &rgb));
+    CHECK_EQ(rgb, (uint32_t)0x00FF7F);
+    CHECK(ParseHexColor("  #123abc ", &rgb));
+    CHECK_EQ(rgb, (uint32_t)0x123ABC);
+
+    rgb = 0xABCDEF;
+    CHECK(!ParseHexColor("#12345", &rgb));     // too short
+    CHECK(!ParseHexColor("#1234567", &rgb));   // too long
+    CHECK(!ParseHexColor("#GG0000", &rgb));
+    CHECK(!ParseHexColor("", &rgb));
+    CHECK(!ParseHexColor(nullptr, &rgb));
+    CHECK_EQ(rgb, (uint32_t)0xABCDEF);         // untouched on failure
+
+    char buf[16];
+    FormatHexColor(0x0A0B0C, buf, sizeof(buf));
+    CHECK_STR(buf, "#0A0B0C");
+}

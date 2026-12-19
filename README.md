@@ -43,6 +43,7 @@ A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while
 - **RAM** — System memory usage as percent and used / total GB, percent only, or GB only
 - **Battery** — Optional charge level and AC / charging state on laptops
 - **Three layouts** — **Vertical** stack, **horizontal** compact one-liner, or a **Steam-style** bar
+- **Colors, font and thresholds** — Pick every overlay color (values, warning / critical, labels, power, fan, graphs, time, process), the warning / critical thresholds for FPS, usage and CPU / GPU temperature, the overlay font, and a shadow or outline for readability
 - **Temperature units** — Celsius or Fahrenheit
 - **Process label** — Shows which process is used for the FPS / game name line
 - **Position & opacity** — Corners or drag-to-place; opacity for the overlay

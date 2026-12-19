@@ -3,12 +3,14 @@
 
 #include <windows.h>
 #include <cstddef>
+#include <cstdint>
 
 enum SettingsTab {
     SETTINGS_TAB_DISPLAY = 0,
     SETTINGS_TAB_GPU,
     SETTINGS_TAB_FREQUENCY,
     SETTINGS_TAB_APPEARANCE,
+    SETTINGS_TAB_COLORS,
     SETTINGS_TAB_TEMPERATURE,
     SETTINGS_TAB_HOTKEYS,
     SETTINGS_TAB_STARTUP,
@@ -37,6 +39,35 @@ enum SettingsTab {
 #define MEM_SHOW_BOTH    0
 #define MEM_SHOW_PERCENT 1
 #define MEM_SHOW_GB      2
+
+// Overlay font (Windows fonts; OVERLAY_FONT_DEFAULT = the UI font for the current language)
+#define OVERLAY_FONT_DEFAULT  0
+#define OVERLAY_FONT_COUNT    7
+
+// Text effect drawn under overlay text for readability over bright game scenes
+#define TEXT_EFFECT_NONE    0
+#define TEXT_EFFECT_SHADOW  1
+#define TEXT_EFFECT_OUTLINE 2
+
+// Overlay colours (0xRRGGBB) and the thresholds that pick normal / warning / critical.
+struct OverlayTheme {
+    uint32_t labelFps = 0xEB8594;  // Steam-style labels
+    uint32_t labelCpu = 0xF0E094;
+    uint32_t labelGpu = 0x85E6B3;
+    uint32_t normal   = 0xB3B3BF;  // values below the warning threshold
+    uint32_t good     = 0x2EF073;  // FPS at or above "good"
+    uint32_t warn     = 0xFFD926;
+    uint32_t critical = 0xFF4D4D;
+    uint32_t power    = 0xD9C78C;
+    uint32_t fan      = 0x99CCE6;
+    uint32_t graph    = 0x54D185;  // clock sparklines and frame time graph
+    uint32_t time     = 0x8CA6C7;
+    uint32_t process  = 0x6B8C6B;  // tracked process name
+    int fpsGood = 60, fpsWarn = 30;              // FPS: >= good normal, >= warn warning
+    int loadWarn = 70, loadCritical = 90;        // CPU / GPU / RAM / VRAM %
+    int cpuTempWarn = 70, cpuTempCritical = 85;  // °C
+    int gpuTempWarn = 70, gpuTempCritical = 85;  // °C
+};
 
 #define FREQ_PATH_MAX   260
 #define FREQ_SPARK_LEN  48
@@ -75,6 +106,9 @@ struct OverlayConfig {
     int  selectedGpu = 0;     // selected GPU index (0 = first GPU)
     char selectedGpuName[256] = "";  // selected GPU name (stable across list order changes)
     int  overlayScale = 100;  // 50..200 % UI scale for all layouts
+    int  overlayFont = OVERLAY_FONT_DEFAULT;  // index into the overlay font list (ui/theme.cpp)
+    int  textEffect = TEXT_EFFECT_NONE;       // TEXT_EFFECT_*
+    OverlayTheme theme;
     bool showCpuPower = false;
     bool showGpuPower = false;
     bool showCpuFan = false;

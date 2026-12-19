@@ -133,7 +133,7 @@ void RunSettingsFrame()
     auto drawSidebar = [&]() {
         ImGui::BeginChild("##settings_nav", ImVec2(sideW, bodyH), true);
         const char* tabs[] = {
-            "Display", "GPU", "Frequency", "Appearance", "Temperature",
+            "Display", "GPU", "Frequency", "Appearance", "Colors", "Temperature",
             "Hotkeys", "Startup", "Language", "About"
         };
         for (int i = 0; i < SETTINGS_TAB_COUNT; ++i) {
@@ -416,7 +416,84 @@ void RunSettingsFrame()
             if (ImGui::IsItemHovered())
                 TooltipWrapped(locale::T("Overlay text transparency (independent of background)."));
         }
-        else if (g_Config.settingsTab == SETTINGS_TAB_TEMPERATURE) {
+        else if (g_Config.settingsTab == SETTINGS_TAB_COLORS) {
+            OverlayTheme& th = g_Config.theme;
+
+            RtlSectionTitle(locale::T("FONT"));
+            ImGui::Spacing();
+            ImGui::SetNextItemWidth(-1);
+            if (ImGui::BeginCombo("##ovfont", locale::T(OverlayFontName(g_Config.overlayFont)))) {
+                for (int i = 0; i < OverlayFontCount(); i++) {
+                    const bool sel = g_Config.overlayFont == i;
+                    if (ImGui::Selectable(locale::T(OverlayFontName(i)), sel) && !sel) {
+                        g_Config.overlayFont = i;
+                        g_fontsNeedReload = true;  // rebuilt by the main loop before the next frame
+                    }
+                    if (sel) ImGui::SetItemDefaultFocus();
+                }
+                ImGui::EndCombo();
+            }
+            RtlMutedText(locale::T("Overlay font (the settings window keeps its own)."));
+            RtlRadioButton(locale::T("No text effect"), &g_Config.textEffect, TEXT_EFFECT_NONE);
+            RtlRadioButton(locale::T("Shadow"), &g_Config.textEffect, TEXT_EFFECT_SHADOW);
+            RtlRadioButton(locale::T("Outline"), &g_Config.textEffect, TEXT_EFFECT_OUTLINE);
+            if (ImGui::IsItemHovered())
+                TooltipWrapped(locale::T("Dark edge around overlay text, readable over bright scenes even with no background."));
+
+            ImGui::Spacing(); ImGui::Spacing();
+            RtlSectionTitle(locale::T("COLORS"));
+            ImGui::Spacing();
+            auto colorRow = [](const char* labelKey, uint32_t* rgb) {
+                float col[3] = { ((*rgb >> 16) & 0xFF) / 255.f, ((*rgb >> 8) & 0xFF) / 255.f, (*rgb & 0xFF) / 255.f };
+                ImGui::PushID(labelKey);
+                if (ImGui::ColorEdit3("##c", col, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel)) {
+                    auto ch = [](float f) { return (uint32_t)(f * 255.f + 0.5f) & 0xFF; };
+                    *rgb = (ch(col[0]) << 16) | (ch(col[1]) << 8) | ch(col[2]);
+                }
+                ImGui::SameLine();
+                ImGui::TextUnformatted(locale::T(labelKey));
+                ImGui::PopID();
+            };
+            if (ImGui::BeginTable("##colors", 2, ImGuiTableFlags_SizingStretchSame)) {
+                struct Row { const char* label; uint32_t* rgb; };
+                const Row rows[] = {
+                    { "Normal values", &th.normal },   { "Good FPS", &th.good },
+                    { "Warning", &th.warn },           { "Critical", &th.critical },
+                    { "Power (W)", &th.power },        { "Fan (RPM)", &th.fan },
+                    { "Graphs", &th.graph },           { "Time", &th.time },
+                    { "Process name", &th.process },   { "FPS label", &th.labelFps },
+                    { "CPU label", &th.labelCpu },     { "GPU label", &th.labelGpu },
+                };
+                for (const Row& r : rows) {
+                    ImGui::TableNextColumn();
+                    colorRow(r.label, r.rgb);
+                }
+                ImGui::EndTable();
+            }
+            RtlMutedText(locale::T("FPS / CPU / GPU label colors are used by the Steam-like bar."));
+
+            ImGui::Spacing(); ImGui::Spacing();
+            RtlSectionTitle(locale::T("THRESHOLDS"));
+            ImGui::Spacing();
+            auto rangeRow = [](const char* id, const char* labelKey, int* warn, int* crit, int lo, int hi,
+                               const char* fmtWarn, const char* fmtCrit) {
+                ImGui::SetNextItemWidth(-1);
+                ImGui::DragIntRange2(id, warn, crit, 0.25f, lo, hi, fmtWarn, fmtCrit, ImGuiSliderFlags_AlwaysClamp);
+                RtlMutedText(locale::T(labelKey));
+            };
+            rangeRow("##thr_fps", "FPS: critical below the first value, warning below the second",
+                     &th.fpsWarn, &th.fpsGood, 1, 1000, locale::T("Critical < %d"), locale::T("Warning < %d"));
+            rangeRow("##thr_load", "Usage % (CPU, GPU, RAM, VRAM)",
+                     &th.loadWarn, &th.loadCritical, 1, 100, locale::T("Warning > %d%%"), locale::T("Critical > %d%%"));
+            rangeRow("##thr_cpu", "CPU temperature (°C)",
+                     &th.cpuTempWarn, &th.cpuTempCritical, 20, 120, locale::T("Warning > %d°"), locale::T("Critical > %d°"));
+            rangeRow("##thr_gpu", "GPU temperature (°C)",
+                     &th.gpuTempWarn, &th.gpuTempCritical, 20, 120, locale::T("Warning > %d°"), locale::T("Critical > %d°"));
+
+            ImGui::Spacing();
+            if (ImGui::Button(locale::T("Reset colors and thresholds"), ImVec2(-1, 0)))
+                th = OverlayTheme{};
+        }        else if (g_Config.settingsTab == SETTINGS_TAB_TEMPERATURE) {
             RtlSectionTitle(locale::T("TEMPERATURE"));
             ImGui::Spacing();
             int tempUnit = g_Config.useFahrenheit ? 1 : 0;

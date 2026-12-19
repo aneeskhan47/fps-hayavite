@@ -225,3 +225,49 @@ TEST_CASE(Config_WelcomeFlag)
     MarkWelcomeShown();
     CHECK(HasWelcomeBeenShown());
 }
+
+TEST_CASE(Config_ThemeRoundTrip)
+{
+    TempConfigDir tmp;
+    OverlayConfig a;
+    a.overlayFont = 2;
+    a.textEffect = TEXT_EFFECT_OUTLINE;
+    a.theme.labelCpu = 0x123456;
+    a.theme.critical = 0xFF00FF;
+    a.theme.fpsGood = 120;
+    a.theme.fpsWarn = 90;
+    a.theme.gpuTempCritical = 95;
+    SaveConfig(a);
+    char hex[16] = {};
+    ReadIniStr("Colors", "labelCpu", hex, sizeof(hex));
+    CHECK_STR(hex, "#123456");
+
+    OverlayConfig b;
+    LoadConfig(b);
+    CHECK_EQ(b.overlayFont, 2);
+    CHECK_EQ(b.textEffect, TEXT_EFFECT_OUTLINE);
+    CHECK_EQ(b.theme.labelCpu, (uint32_t)0x123456);
+    CHECK_EQ(b.theme.critical, (uint32_t)0xFF00FF);
+    CHECK_EQ(b.theme.normal, OverlayTheme{}.normal);
+    CHECK_EQ(b.theme.fpsGood, 120);
+    CHECK_EQ(b.theme.fpsWarn, 90);
+    CHECK_EQ(b.theme.gpuTempCritical, 95);
+}
+
+TEST_CASE(Config_ThemeRejectsBadValues)
+{
+    TempConfigDir tmp;
+    tmp.Set("Colors", "good", "not-a-colour");
+    tmp.Set("Thresholds", "loadWarn", "95");       // above loadCritical (90)
+    tmp.Set("Thresholds", "cpuTempCritical", "500");
+    tmp.Set("Font", "overlayFont", "42");
+    tmp.Set("Font", "textEffect", "-1");
+
+    OverlayConfig c;
+    LoadConfig(c);
+    CHECK_EQ(c.theme.good, OverlayTheme{}.good);   // malformed colour keeps the default
+    CHECK_EQ(c.theme.loadWarn, 90);                // pulled down to the critical threshold
+    CHECK_EQ(c.theme.cpuTempCritical, 120);
+    CHECK_EQ(c.overlayFont, OVERLAY_FONT_DEFAULT);
+    CHECK_EQ(c.textEffect, TEXT_EFFECT_NONE);
+}

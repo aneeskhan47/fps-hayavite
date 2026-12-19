@@ -23,7 +23,7 @@
 void DrawMiniSpark(const char* id, const float* hist, int n, float mhz, ImVec2 sz)
 {
     if (n >= 2) {
-        ImGui::PushStyleColor(ImGuiCol_PlotLines, ImVec4(0.33f, 0.82f, 0.52f, 1.f));
+        ImGui::PushStyleColor(ImGuiCol_PlotLines, OvColV(ThemeCol(g_Config.theme.graph)));
         ImGui::PlotLines(id, hist, n, 0, nullptr, FLT_MAX, FLT_MAX, sz);
         ImGui::PopStyleColor();
         ImGui::SameLine();
@@ -46,7 +46,7 @@ void InlineFreqSparkMHz(const char* plotId, const float* hist, int n, float mhz,
     const float rowH = plotFrameH > textH ? plotFrameH : textH;
     const float rowTop = ImGui::GetCursorPosY();
     ImGui::SetCursorPosY(rowTop + (rowH - plotFrameH) * 0.5f);
-    ImGui::PushStyleColor(ImGuiCol_PlotLines, ImVec4(0.33f, 0.82f, 0.52f, 1.f));
+    ImGui::PushStyleColor(ImGuiCol_PlotLines, OvColV(ThemeCol(g_Config.theme.graph)));
     ImGui::PlotLines(plotId, hist, n, 0, nullptr, FLT_MAX, FLT_MAX, plotInnerPx);
     ImGui::PopStyleColor();
     ImGui::PopStyleVar();

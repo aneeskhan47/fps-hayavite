@@ -44,14 +44,6 @@ static bool HaveFrames(const OverlayLayoutCtx& c)
     return g_fpsCaptureRunning && c.frames->fps > 0.f;
 }
 
-static ImVec4 FpsTierCol(float fps)
-{
-    if (fps >= 60.f) return ImVec4(.18f, .94f, .45f, 1.f);
-    if (fps >= 30.f) return ImVec4(1.f, .85f, .15f, 1.f);
-    return ImVec4(1.f, .25f, .25f, 1.f);
-}
-
-static const ImVec4 kFrameTextCol(.70f, .70f, .75f, 1.f);
 static const ImVec4 kNoValueCol(.50f, .50f, .55f, 1.f);
 
 // Frame time graph (ms, newest on the right). The scale follows the slowest recent frame so
@@ -64,7 +56,7 @@ static void DrawFrameTimeGraph(const char* id, ImVec2 size)
     const float scaleMax = maxMs > 0.f ? maxMs * 1.15f : 33.4f;
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(3.f, 2.f));
     ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.f, 0.f, 0.f, 0.25f * g_Config.textOpacity / 100.f));
-    ImGui::PushStyleColor(ImGuiCol_PlotLines, OvColV(ImVec4(0.33f, 0.82f, 0.52f, 1.f)));
+    ImGui::PushStyleColor(ImGuiCol_PlotLines, OvColV(ThemeCol(g_Config.theme.graph)));
     const float dummy = 0.f;
     ImGui::PlotLines(id, ft.empty() ? &dummy : ft.data(), ft.empty() ? 1 : (int)ft.size(), 0,
                      nullptr, 0.f, scaleMax, size);
@@ -78,13 +70,13 @@ static void DrawLowsInline(const OverlayLayoutCtx& c, const ImVec4& labelCol, fl
     const bool have = HaveFrames(c) && c.frames->low1Fps > 0.f;
     ImGui::TextColored(OvColV(labelCol), "1%%");
     ImGui::SameLine(0, gap);
-    if (have) ImGui::TextColored(OvColV(FpsTierCol(c.frames->low1Fps)), "%.0f", c.frames->low1Fps);
+    if (have) ImGui::TextColored(OvColV(ColorByFps(c.frames->low1Fps)), "%.0f", c.frames->low1Fps);
     else      ImGui::TextColored(OvColV(kNoValueCol), "---");
     ImGui::SameLine(0, gap);
     if (sep && sep[0]) { ImGui::TextColored(OvColV(kNoValueCol), "%s", sep); ImGui::SameLine(0, gap); }
     ImGui::TextColored(OvColV(labelCol), "0.1%%");
     ImGui::SameLine(0, gap);
-    if (have) ImGui::TextColored(OvColV(FpsTierCol(c.frames->low01Fps)), "%.0f", c.frames->low01Fps);
+    if (have) ImGui::TextColored(OvColV(ColorByFps(c.frames->low01Fps)), "%.0f", c.frames->low01Fps);
     else      ImGui::TextColored(OvColV(kNoValueCol), "---");
 }
 
@@ -114,7 +106,7 @@ static void DrawMemoryVertical(const char* pctFmt, const char* label, float used
     ImGui::TextColored(OvColV(ColorByLoad(pct)), "%s", locale::TF(pctFmt, pct));
     if (mode == MEM_SHOW_BOTH) {
         ImGui::SameLine();
-        ImGui::TextColored(OvColV(ImVec4(.70f, .70f, .75f, 1)), gbFmt, used, total);
+        ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.normal)), gbFmt, used, total);
     }
 }
 
@@ -125,10 +117,10 @@ static bool WantBattery()
 
 static ImVec4 BatteryCol(const BatteryReading& b)
 {
-    if (b.charging)        return ImVec4(.33f, .82f, .52f, 1.f);
-    if (b.percent <= 15)   return ImVec4(1.f, .3f, .3f, 1.f);
-    if (b.percent <= 30)   return ImVec4(1.f, .85f, .15f, 1.f);
-    return ImVec4(.70f, .70f, .75f, 1.f);
+    if (b.charging)        return ThemeCol(g_Config.theme.good);
+    if (b.percent <= 15)   return ThemeCol(g_Config.theme.critical);
+    if (b.percent <= 30)   return ThemeCol(g_Config.theme.warn);
+    return ThemeCol(g_Config.theme.normal);
 }
 
 // "AC" / "charging" after the battery percentage while plugged in.
@@ -155,9 +147,9 @@ static void DrawSteamLayout(const OverlayLayoutCtx& c)
     const float hs = 4.f * ss;
     const float hsTight = 3.f * ss;
 
-    const ImVec4 labFps(0.92f, 0.52f, 0.58f, 1.f);  // muted pink-red (Steam-style label)
-    const ImVec4 labCpu(0.94f, 0.88f, 0.58f, 1.f);  // pale yellow
-    const ImVec4 labGpu(0.52f, 0.90f, 0.70f, 1.f);  // mint green
+    const ImVec4 labFps = ThemeCol(g_Config.theme.labelFps);  // Steam-style labels (Colors page)
+    const ImVec4 labCpu = ThemeCol(g_Config.theme.labelCpu);
+    const ImVec4 labGpu = ThemeCol(g_Config.theme.labelGpu);
     const ImVec4 sepC(0.55f, 0.55f, 0.58f, 1.f);
 
     const bool showProcLine = g_Config.showFPS && g_Config.showProcessName && g_targetProcessName[0];
@@ -187,7 +179,7 @@ static void DrawSteamLayout(const OverlayLayoutCtx& c)
         ImGui::TextColored(OvColV(labFps), "%s", locale::T("FPS"));
         ImGui::SameLine(0, hsTight);
         if (HaveFrames(c))
-            ImGui::TextColored(OvColV(FpsTierCol(gameFps)), "%.0f", gameFps);
+            ImGui::TextColored(OvColV(ColorByFps(gameFps)), "%.0f", gameFps);
         else
             ImGui::TextColored(OvColV(kNoValueCol), "---");
         if (g_Config.showFrameTime) {
@@ -195,7 +187,7 @@ static void DrawSteamLayout(const OverlayLayoutCtx& c)
             ImGui::TextColored(OvColV(labFps), "FT");
             ImGui::SameLine(0, hsTight);
             if (HaveFrames(c))
-                ImGui::TextColored(OvColV(kFrameTextCol), "%.1fms", c.frames->frameTimeMs);
+                ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.normal)), "%.1fms", c.frames->frameTimeMs);
             else
                 ImGui::TextColored(OvColV(kNoValueCol), "---");
         }
@@ -230,9 +222,7 @@ static void DrawSteamLayout(const OverlayLayoutCtx& c)
             if (g_cpuTempAvailable && g_cpuTemp > 0) {
                 if (anyCpuSteam) ImGui::SameLine(0, 2.f * ss);
                 float dispTemp = ToDisplayTemp(g_cpuTemp, g_Config.useFahrenheit);
-                ImVec4 tc = g_cpuTemp > 85 ? ImVec4(1, .3f, .3f, 1)
-                          : g_cpuTemp > 70 ? ImVec4(1, .85f, .15f, 1)
-                                           : ImVec4(.70f, .70f, .75f, 1);
+                ImVec4 tc = ColorByTemp(g_cpuTemp, false);
                 ImGui::TextColored(OvColV(tc), "%s%.0f\xC2\xB0%s", anyCpuSteam ? " " : "", dispTemp,
                                    g_Config.useFahrenheit ? "F" : "C");
                 anyCpuSteam = true;
@@ -256,7 +246,7 @@ static void DrawSteamLayout(const OverlayLayoutCtx& c)
                 ImGui::TextColored(OvColV(sepC), "|");
                 ImGui::SameLine(0, hsTight);
             }
-            ImGui::TextColored(OvCol(.85f, .78f, .55f, 1), "%s", locale::TF("%.0fW", g_cpuPower));
+            ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.power)), "%s", locale::TF("%.0fW", g_cpuPower));
         }
         if (wantCpuFanSt) {
             if (anyCpuSteam) {
@@ -264,7 +254,7 @@ static void DrawSteamLayout(const OverlayLayoutCtx& c)
                 ImGui::TextColored(OvColV(sepC), "|");
                 ImGui::SameLine(0, hsTight);
             }
-            ImGui::TextColored(OvCol(.60f, .80f, .90f, 1), "%s", locale::TF("%.0frpm", g_cpuFanRpm));
+            ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.fan)), "%s", locale::TF("%.0frpm", g_cpuFanRpm));
         }
         needSep = true;
     }
@@ -293,9 +283,7 @@ static void DrawSteamLayout(const OverlayLayoutCtx& c)
                 if (dispGpuTemp > 0) {
                     if (anyGpuSteam) ImGui::SameLine(0, 2.f * ss);
                     float dispTemp = ToDisplayTemp(dispGpuTemp, g_Config.useFahrenheit);
-                    ImVec4 tc = dispGpuTemp > 85 ? ImVec4(1, .3f, .3f, 1)
-                              : dispGpuTemp > 70 ? ImVec4(1, .85f, .15f, 1)
-                                                 : ImVec4(.70f, .70f, .75f, 1);
+                    ImVec4 tc = ColorByTemp(dispGpuTemp, true);
                     ImGui::TextColored(OvColV(tc), "%s%.0f\xC2\xB0%s", anyGpuSteam ? " " : "", dispTemp,
                                        g_Config.useFahrenheit ? "F" : "C");
                     anyGpuSteam = true;
@@ -319,7 +307,7 @@ static void DrawSteamLayout(const OverlayLayoutCtx& c)
                     ImGui::TextColored(OvColV(sepC), "|");
                     ImGui::SameLine(0, hsTight);
                 }
-                ImGui::TextColored(OvCol(.85f, .78f, .55f, 1), "%s", locale::TF("%.0fW", g_gpuPower));
+                ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.power)), "%s", locale::TF("%.0fW", g_gpuPower));
             }
             if (wantGpuFanSt) {
                 if (anyGpuSteam) {
@@ -327,7 +315,7 @@ static void DrawSteamLayout(const OverlayLayoutCtx& c)
                     ImGui::TextColored(OvColV(sepC), "|");
                     ImGui::SameLine(0, hsTight);
                 }
-                ImGui::TextColored(OvCol(.60f, .80f, .90f, 1), "%s", locale::TF("%.0frpm", g_gpuFanRpm));
+                ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.fan)), "%s", locale::TF("%.0frpm", g_gpuFanRpm));
             }
         } else {
             ImGui::TextColored(OvColV(ImVec4(.50f, .50f, .55f, 1.f)), "N/A");
@@ -379,10 +367,10 @@ static void DrawSteamLayout(const OverlayLayoutCtx& c)
             FormatOverlayTime(g_Config, timeBuf, sizeof(timeBuf));
         ImGui::SetWindowFontScale(0.78f * ss);
         if (showProcLine)
-            ImGui::TextColored(OvColV(ImVec4(.42f, .52f, .42f, 1.f)), "%s", g_targetProcessName);
+            ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.process)), "%s", g_targetProcessName);
         if (showTimeLine) {
             if (showProcLine) ImGui::SameLine(0, 10.f * ss);
-            ImGui::TextColored(OvColV(ImVec4(.55f, .65f, .78f, 1.f)), "%s", timeBuf);
+            ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.time)), "%s", timeBuf);
         }
     }
 
@@ -408,7 +396,7 @@ static void DrawHorizontalLayout(const OverlayLayoutCtx& c)
     // FPS
     if (g_Config.showFPS) {
         if (HaveFrames(c)) {
-            ImGui::TextColored(OvColV(FpsTierCol(gameFps)), "%s", locale::TF("FPS %.0f", gameFps));
+            ImGui::TextColored(OvColV(ColorByFps(gameFps)), "%s", locale::TF("FPS %.0f", gameFps));
         } else {
             ImGui::TextColored(OvCol(.50f,.50f,.55f,1), "%s", locale::T("FPS ---"));
         }
@@ -416,7 +404,7 @@ static void DrawHorizontalLayout(const OverlayLayoutCtx& c)
         if (g_Config.showFrameTime) {
             ImGui::SameLine(0, 8.f * ovSc);
             if (HaveFrames(c))
-                ImGui::TextColored(OvColV(kFrameTextCol), "%.1f ms", c.frames->frameTimeMs);
+                ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.normal)), "%.1f ms", c.frames->frameTimeMs);
             else
                 ImGui::TextColored(OvColV(kNoValueCol), "--- ms");
         }
@@ -453,9 +441,7 @@ static void DrawHorizontalLayout(const OverlayLayoutCtx& c)
 
             if (g_Config.showCpuTemp && hasCpuTempVal) {
                 float dispTemp = ToDisplayTemp(g_cpuTemp, g_Config.useFahrenheit);
-                ImVec4 tc = g_cpuTemp > 85 ? ImVec4(1, .3f, .3f, 1)
-                          : g_cpuTemp > 70 ? ImVec4(1, .85f, .15f, 1)
-                                           : ImVec4(.70f, .70f, .75f, 1);
+                ImVec4 tc = ColorByTemp(g_cpuTemp, false);
                 if (g_Config.showCpuUsage) ImGui::SameLine(0, 2);
                 else ImGui::SameLine(0, 4);
                 ImGui::TextColored(OvColV(tc), "%.0f\xC2\xB0%s", dispTemp,
@@ -475,11 +461,11 @@ static void DrawHorizontalLayout(const OverlayLayoutCtx& c)
             }
             if (wantCpuPwrHz && g_cpuPower > 0.f) {
                 ImGui::SameLine(0, 2);
-                ImGui::TextColored(OvCol(.85f, .78f, .55f, 1), " %s", locale::TF("%.0fW", g_cpuPower));
+                ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.power)), " %s", locale::TF("%.0fW", g_cpuPower));
             }
             if (wantCpuFanHz) {
                 ImGui::SameLine(0, 2);
-                ImGui::TextColored(OvCol(.60f, .80f, .90f, 1), " %s", locale::TF("%.0frpm", g_cpuFanRpm));
+                ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.fan)), " %s", locale::TF("%.0frpm", g_cpuFanRpm));
             }
             needSep = true;
         }
@@ -512,9 +498,7 @@ static void DrawHorizontalLayout(const OverlayLayoutCtx& c)
 
                 if (g_Config.showGpuTemp && dispGpuTemp > 0) {
                     float dispTemp = ToDisplayTemp(dispGpuTemp, g_Config.useFahrenheit);
-                    ImVec4 tc = dispGpuTemp > 85 ? ImVec4(1, .3f, .3f, 1)
-                              : dispGpuTemp > 70 ? ImVec4(1, .85f, .15f, 1)
-                                                 : ImVec4(.70f, .70f, .75f, 1);
+                    ImVec4 tc = ColorByTemp(dispGpuTemp, true);
                     if (g_Config.showGpuUsage) ImGui::SameLine(0, 2);
                     else ImGui::SameLine(0, 4);
                     ImGui::TextColored(OvColV(tc), "%.0f\xC2\xB0%s", dispTemp,
@@ -534,11 +518,11 @@ static void DrawHorizontalLayout(const OverlayLayoutCtx& c)
                 }
                 if (wantGpuPwrHz && g_gpuPower > 0.f) {
                     ImGui::SameLine(0, 2);
-                    ImGui::TextColored(OvCol(.85f, .78f, .55f, 1), " %s", locale::TF("%.0fW", g_gpuPower));
+                    ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.power)), " %s", locale::TF("%.0fW", g_gpuPower));
                 }
                 if (wantGpuFanHz) {
                     ImGui::SameLine(0, 2);
-                    ImGui::TextColored(OvCol(.60f, .80f, .90f, 1), " %s", locale::TF("%.0frpm", g_gpuFanRpm));
+                    ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.fan)), " %s", locale::TF("%.0frpm", g_gpuFanRpm));
                 }
             } else {
                 ImGui::TextColored(OvColV(ImVec4(.50f, .50f, .55f, 1)), "GPU N/A");
@@ -581,11 +565,11 @@ static void DrawHorizontalLayout(const OverlayLayoutCtx& c)
             FormatOverlayTime(g_Config, timeBuf, sizeof(timeBuf));
         ImGui::SetWindowFontScale(0.78f * ovSc);
         if (g_Config.showFPS && g_Config.showProcessName && g_targetProcessName[0])
-            ImGui::TextColored(OvColV(ImVec4(.42f,.52f,.42f,1)), "%s", g_targetProcessName);
+            ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.process)), "%s", g_targetProcessName);
         if (g_Config.showTime) {
             if (g_Config.showFPS && g_Config.showProcessName && g_targetProcessName[0])
                 ImGui::SameLine(0, 10.f * ovSc);
-            ImGui::TextColored(OvColV(ImVec4(.55f,.65f,.78f,1)), "%s", timeBuf);
+            ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.time)), "%s", timeBuf);
         }
         ImGui::SetWindowFontScale(ovSc);
     }
@@ -611,13 +595,13 @@ static void DrawVerticalLayout(const OverlayLayoutCtx& c)
     // FPS
     if (g_Config.showFPS) {
         if (HaveFrames(c)) {
-            ImGui::TextColored(OvColV(FpsTierCol(gameFps)), "%s", locale::TF("FPS  %.0f", gameFps));
+            ImGui::TextColored(OvColV(ColorByFps(gameFps)), "%s", locale::TF("FPS  %.0f", gameFps));
         } else {
             ImGui::TextColored(OvCol(.50f,.50f,.55f,1), "%s", locale::T("FPS  ---"));
         }
         if (g_Config.showFrameTime) {
             if (HaveFrames(c))
-                ImGui::TextColored(OvColV(kFrameTextCol), "FT   %.1f ms", c.frames->frameTimeMs);
+                ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.normal)), "FT   %.1f ms", c.frames->frameTimeMs);
             else
                 ImGui::TextColored(OvColV(kNoValueCol), "FT   ---");
         }
@@ -631,7 +615,7 @@ static void DrawVerticalLayout(const OverlayLayoutCtx& c)
         if (g_Config.showProcessName) {
             if (g_targetProcessName[0]) {
                 ImGui::SetWindowFontScale(0.82f * ovSc);
-                ImGui::TextColored(OvCol(.42f,.55f,.42f,1), "  %s", g_targetProcessName);
+                ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.process)), "  %s", g_targetProcessName);
                 ImGui::SetWindowFontScale(ovSc);
             } else {
                 ImGui::SetWindowFontScale(0.82f * ovSc);
@@ -643,14 +627,14 @@ static void DrawVerticalLayout(const OverlayLayoutCtx& c)
             char timeBuf[32];
             FormatOverlayTime(g_Config, timeBuf, sizeof(timeBuf));
             ImGui::SetWindowFontScale(0.82f * ovSc);
-            ImGui::TextColored(OvCol(.55f,.65f,.78f,1), "  %s", timeBuf);
+            ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.time)), "  %s", timeBuf);
             ImGui::SetWindowFontScale(ovSc);
         }
         needSep = true;
     } else if (g_Config.showTime) {
         char timeBuf[32];
         FormatOverlayTime(g_Config, timeBuf, sizeof(timeBuf));
-        ImGui::TextColored(OvCol(.55f,.65f,.78f,1), "%s", locale::TF("TIME  %s", timeBuf));
+        ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.time)), "%s", locale::TF("TIME  %s", timeBuf));
         needSep = true;
     }
 
@@ -673,9 +657,7 @@ static void DrawVerticalLayout(const OverlayLayoutCtx& c)
                 ImGui::TextColored(OvColV(ColorByLoad(cpuUsage)), "%s", locale::TF("CPU  %.0f%%", cpuUsage));
             if (g_Config.showCpuTemp && hasCpuTempVal) {
                 float dispTemp = ToDisplayTemp(g_cpuTemp, g_Config.useFahrenheit);
-                ImVec4 tc = g_cpuTemp > 85 ? ImVec4(1, .3f, .3f, 1)
-                          : g_cpuTemp > 70 ? ImVec4(1, .85f, .15f, 1)
-                                           : ImVec4(.70f, .70f, .75f, 1);
+                ImVec4 tc = ColorByTemp(g_cpuTemp, false);
                 if (g_Config.showCpuUsage) ImGui::SameLine();
                 else ImGui::TextColored(OvCol(.82f, .82f, .88f, 1), "%s", locale::T("CPU  "));
                 if (!g_Config.showCpuUsage) ImGui::SameLine(0, 0);
@@ -686,9 +668,9 @@ static void DrawVerticalLayout(const OverlayLayoutCtx& c)
             }
 
             if (wantCpuPwrV && g_cpuPower > 0.f)
-                ImGui::TextColored(OvCol(.85f, .78f, .55f, 1), "%s", locale::TF("PWR  %.0f W", g_cpuPower));
+                ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.power)), "%s", locale::TF("PWR  %.0f W", g_cpuPower));
             if (wantCpuFanV)
-                ImGui::TextColored(OvCol(.60f, .80f, .90f, 1), "%s", locale::TF("FAN  %.0f RPM", g_cpuFanRpm));
+                ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.fan)), "%s", locale::TF("FAN  %.0f RPM", g_cpuFanRpm));
             ImGui::SetWindowFontScale(0.82f * ovSc);
             ImGui::TextColored(OvColV(ImVec4(.42f, .42f, .48f, 1)), "  %s", g_cpuName);
             ImGui::SetWindowFontScale(ovSc);
@@ -732,9 +714,7 @@ static void DrawVerticalLayout(const OverlayLayoutCtx& c)
                     ImGui::TextColored(OvColV(ColorByLoad(dispGpuLoad)), "%s", locale::TF("GPU  %.0f%%", dispGpuLoad));
                 if (g_Config.showGpuTemp && dispGpuTemp > 0) {
                     float dispTemp = ToDisplayTemp(dispGpuTemp, g_Config.useFahrenheit);
-                    ImVec4 tc = dispGpuTemp > 85 ? ImVec4(1, .3f, .3f, 1)
-                              : dispGpuTemp > 70 ? ImVec4(1, .85f, .15f, 1)
-                                                 : ImVec4(.70f, .70f, .75f, 1);
+                    ImVec4 tc = ColorByTemp(dispGpuTemp, true);
                     if (g_Config.showGpuUsage) ImGui::SameLine();
                     else ImGui::TextColored(OvCol(.82f, .82f, .88f, 1), "%s", locale::T("GPU  "));
                     if (!g_Config.showGpuUsage) ImGui::SameLine(0, 0);
@@ -749,9 +729,9 @@ static void DrawVerticalLayout(const OverlayLayoutCtx& c)
                                        g_Config.vramDisplay, " %.1f / %.0f GB");
                 }
                 if (wantGpuPwrV && g_gpuPower > 0.f)
-                    ImGui::TextColored(OvCol(.85f, .78f, .55f, 1), "%s", locale::TF("PWR  %.0f W", g_gpuPower));
+                    ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.power)), "%s", locale::TF("PWR  %.0f W", g_gpuPower));
                 if (wantGpuFanV)
-                    ImGui::TextColored(OvCol(.60f, .80f, .90f, 1), "%s", locale::TF("FAN  %.0f RPM", g_gpuFanRpm));
+                    ImGui::TextColored(OvColV(ThemeCol(g_Config.theme.fan)), "%s", locale::TF("FAN  %.0f RPM", g_gpuFanRpm));
             } else {
                 ImGui::TextColored(OvCol(.50f, .50f, .55f, 1), "%s", locale::T("GPU  N/A"));
             }
@@ -1001,6 +981,7 @@ void RunOverlayFrame()
         ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.22f, 0.22f, 0.24f, 0.f));
     }
 
+    if (g_overlayFont) ImGui::PushFont(g_overlayFont, 0.0f);  // font from the Colors page
     ImGui::Begin("##ovl", nullptr, wf);
     
     // Update overlay bounds for hit-testing (used for context menu check)
@@ -1048,6 +1029,7 @@ void RunOverlayFrame()
         dl->AddRect(wMin, wMax, coreColor, 4.0f, 0, 1.0f);
     }
 
+    BeginTextEffect();  // shadow / outline is added under everything drawn until EndTextEffect
     const OverlayLayoutCtx ctx = { ovSc, ctrlHeld, gameFps, cpuUsage, ramUsed, ramTotal, &frames };
     if (g_Config.layoutStyle == LAYOUT_STEAM)
         DrawSteamLayout(ctx);
@@ -1067,7 +1049,9 @@ void RunOverlayFrame()
         ImGui::SetWindowFontScale(1.0f);
     }
 
+    EndTextEffect(g_Config.textEffect, ovSc);
     ImGui::End();
+    if (g_overlayFont) ImGui::PopFont();
 
     if (g_Config.layoutStyle == LAYOUT_STEAM) {
         ImGui::PopStyleColor(2);

@@ -1,5 +1,7 @@
 #include "config/config.h"
 
+#include "core/format.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -134,6 +136,55 @@ void DeletePawnIORebootPendingStateFile()
     DeleteFileA(g_pawnioRebootStatePath);
 }
 
+// [Colors] keys of OverlayTheme, stored as "#RRGGBB".
+struct ThemeColorKey { const char* key; uint32_t OverlayTheme::*field; };
+static const ThemeColorKey kThemeColors[] = {
+    { "labelFps", &OverlayTheme::labelFps }, { "labelCpu", &OverlayTheme::labelCpu },
+    { "labelGpu", &OverlayTheme::labelGpu }, { "normal", &OverlayTheme::normal },
+    { "good", &OverlayTheme::good },         { "warning", &OverlayTheme::warn },
+    { "critical", &OverlayTheme::critical }, { "power", &OverlayTheme::power },
+    { "fan", &OverlayTheme::fan },           { "graph", &OverlayTheme::graph },
+    { "time", &OverlayTheme::time },         { "process", &OverlayTheme::process },
+};
+struct ThemeIntKey { const char* key; int OverlayTheme::*field; int lo, hi; };
+static const ThemeIntKey kThemeThresholds[] = {
+    { "fpsGood", &OverlayTheme::fpsGood, 1, 1000 },           { "fpsWarn", &OverlayTheme::fpsWarn, 1, 1000 },
+    { "loadWarn", &OverlayTheme::loadWarn, 1, 100 },          { "loadCritical", &OverlayTheme::loadCritical, 1, 100 },
+    { "cpuTempWarn", &OverlayTheme::cpuTempWarn, 20, 120 },   { "cpuTempCritical", &OverlayTheme::cpuTempCritical, 20, 120 },
+    { "gpuTempWarn", &OverlayTheme::gpuTempWarn, 20, 120 },   { "gpuTempCritical", &OverlayTheme::gpuTempCritical, 20, 120 },
+};
+
+static void LoadTheme(OverlayTheme& t)
+{
+    for (const auto& k : kThemeColors) {
+        char buf[32] = {};
+        ReadIniStr("Colors", k.key, buf, sizeof(buf));
+        ParseHexColor(buf, &(t.*k.field));  // keeps the default when missing or malformed
+    }
+    for (const auto& k : kThemeThresholds) {
+        int v = ReadIniInt("Thresholds", k.key, t.*k.field);
+        if (v < k.lo) v = k.lo;
+        if (v > k.hi) v = k.hi;
+        t.*k.field = v;
+    }
+    // A warning threshold past its critical one would never show the warning colour.
+    if (t.fpsWarn > t.fpsGood) t.fpsWarn = t.fpsGood;
+    if (t.loadWarn > t.loadCritical) t.loadWarn = t.loadCritical;
+    if (t.cpuTempWarn > t.cpuTempCritical) t.cpuTempWarn = t.cpuTempCritical;
+    if (t.gpuTempWarn > t.gpuTempCritical) t.gpuTempWarn = t.gpuTempCritical;
+}
+
+static void SaveTheme(const OverlayTheme& t)
+{
+    for (const auto& k : kThemeColors) {
+        char buf[16];
+        FormatHexColor(t.*k.field, buf, sizeof(buf));
+        WriteIniStr("Colors", k.key, buf);
+    }
+    for (const auto& k : kThemeThresholds)
+        WriteIniInt("Thresholds", k.key, t.*k.field);
+}
+
 void LoadConfig(OverlayConfig& cfg)
 {
     InitConfigPath();
@@ -222,6 +273,10 @@ void LoadConfig(OverlayConfig& cfg)
         cfg.overlayScale = sc;
     }
 
+    cfg.overlayFont = ReadIniInt("Font", "overlayFont", OVERLAY_FONT_DEFAULT);
+    cfg.textEffect  = ReadIniInt("Font", "textEffect", TEXT_EFFECT_NONE);
+    LoadTheme(cfg.theme);
+
     ReadIniStr("App", "language", cfg.language, sizeof(cfg.language));
     if (cfg.language[0] == '\0')
         snprintf(cfg.language, sizeof(cfg.language), "en-US");
@@ -255,6 +310,8 @@ void LoadConfig(OverlayConfig& cfg)
     if (cfg.vramDisplay < MEM_SHOW_BOTH || cfg.vramDisplay > MEM_SHOW_GB) cfg.vramDisplay = MEM_SHOW_BOTH;
     if (cfg.ramDisplay < MEM_SHOW_BOTH || cfg.ramDisplay > MEM_SHOW_GB) cfg.ramDisplay = MEM_SHOW_BOTH;
     if (cfg.settingsWindowH < 0 || cfg.settingsWindowH > 20000) cfg.settingsWindowH = 0;
+    if (cfg.overlayFont < 0 || cfg.overlayFont >= OVERLAY_FONT_COUNT) cfg.overlayFont = OVERLAY_FONT_DEFAULT;
+    if (cfg.textEffect < TEXT_EFFECT_NONE || cfg.textEffect > TEXT_EFFECT_OUTLINE) cfg.textEffect = TEXT_EFFECT_NONE;
     if (cfg.lowsWindowSec < 5) cfg.lowsWindowSec = 5;
     if (cfg.lowsWindowSec > 120) cfg.lowsWindowSec = 120;
     if (cfg.resetStatsKey < 0 || cfg.resetStatsKey > 255) cfg.resetStatsKey = 0;
@@ -332,6 +389,9 @@ void SaveConfig(const OverlayConfig& cfg)
     WriteIniFloat("Layout", "customX", cfg.customX);
     WriteIniFloat("Layout", "customY", cfg.customY);
     WriteIniInt("Layout", "overlayScale", cfg.overlayScale);
+    WriteIniInt("Font", "overlayFont", cfg.overlayFont);
+    WriteIniInt("Font", "textEffect", cfg.textEffect);
+    SaveTheme(cfg.theme);
     
     // Hotkeys
     WriteIniInt("Hotkeys", "toggleKey", cfg.toggleKey);
