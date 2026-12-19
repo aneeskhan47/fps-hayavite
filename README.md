@@ -174,7 +174,15 @@ The output is `build\overlay\overlay.exe` along with required DLLs.
 ```
 fps-overlay/
 ├── src/
-│   ├── main.cpp        # All application code
+│   ├── main.cpp        # Startup, main loop, shutdown
+│   ├── app/            # Window + D3D11 + tray, PawnIO setup, update check, shared app state
+│   ├── config/         # Settings and config.ini persistence
+│   ├── core/           # Pure logic (formatting, sensor names, GPU selection, parsing) — unit tested
+│   ├── stats/          # CPU usage, WMI temperature, LHWM scan, GPU/CPU sensors, live readings
+│   ├── fps/            # Game FPS capture (PresentMon PresentData) and FPS window math
+│   ├── gpu/            # Native GPU telemetry (NVML, D3DKMT, PDH)
+│   ├── ui/             # Theme, shared widgets, settings window, overlay layouts
+│   ├── locale/         # Translations and RTL text shaping
 │   └── resource.rc     # Windows resources (icon, version info)
 ├── libs/
 │   ├── imgui/          # Dear ImGui library

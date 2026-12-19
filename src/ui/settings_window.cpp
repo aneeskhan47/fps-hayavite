@@ -1,0 +1,498 @@
+#include "ui/settings_window.h"
+
+#include "app/app.h"
+#include "app/update_checker.h"
+#include "app/window.h"
+#include "config/config.h"
+#include "locale/locale.h"
+#include "stats/live_stats.h"
+#include "stats/sensors.h"
+#include "ui/theme.h"
+#include "ui/widgets.h"
+
+#include <shellapi.h>
+#include <cstdio>
+#include <cstring>
+
+#include "imgui.h"
+#include "imgui_impl_win32.h"
+#include "imgui_impl_dx11.h"
+
+void RunSettingsFrame()
+{
+    ImGuiIO& io = ImGui::GetIO();
+
+    // ── Hotkey listener (runs even during config rendering) ──
+    if (g_listeningFor != 0) {
+        // Check if ESC was pressed to cancel
+        if (GetAsyncKeyState(VK_ESCAPE) & 1) {
+            g_listeningFor = 0;
+        } else {
+            for (int vk = 1; vk < 256; vk++) {
+                // Skip mouse buttons and modifier-only keys we don't want
+                if (vk == VK_LBUTTON || vk == VK_RBUTTON || vk == VK_MBUTTON) continue;
+                if (vk == VK_ESCAPE) continue;  // handled above
+                if (vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL) continue;
+                if (vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT) continue;
+                if (vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU) continue;  // Alt keys
+                
+                if (GetAsyncKeyState(vk) & 1) {
+                    if (g_listeningFor == 1) g_Config.toggleKey = vk;
+                    if (g_listeningFor == 2) g_Config.exitKey   = vk;
+                    g_listeningFor = 0;
+                    break;
+                }
+            }
+        }
+    }
+
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGui::NewFrame();
+
+    ImGui::SetNextWindowPos(ImVec2(0, 0));
+    ImGui::SetNextWindowSize(io.DisplaySize);
+    ImGui::Begin("##cfg", nullptr,
+        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
+        ImGuiWindowFlags_NoSavedSettings);
+
+
+    // ── Title ──
+    const float headerY = ImGui::GetCursorPosY();
+    const bool rtl = locale::IsRtl();
+    const float headerButtonsW = CalcHeaderLinkButtonsWidth();
+    const float headerButtonsH = CalcHeaderLinkButtonsHeight();
+    float titleRowBottom = headerY;
+    if (rtl) {
+        DrawHeaderExternalLinkButtonsAt(ImGui::GetWindowContentRegionMin().x, headerY);
+        ImGui::SetWindowFontScale(1.4f);
+        const char* title = locale::T("FPS Overlay");
+        const float titleW = ImGui::CalcTextSize(title).x;
+        ImGui::SetWindowFontScale(1.0f);
+        const float verW = ImGui::CalcTextSize(APP_VERSION).x + ImGui::CalcTextSize(" ").x;
+        ImGui::SetCursorPos(ImVec2(ImGui::GetWindowContentRegionMax().x - titleW - verW, headerY));
+        ImGui::SetWindowFontScale(1.4f);
+        ImGui::TextColored(ImVec4(.35f,.78f,1,1), "%s", title);
+        ImGui::SetWindowFontScale(1.0f);
+        ImGui::SameLine(0, 0);
+        ImGui::TextColored(ImVec4(.45f,.45f,.5f,1), " %s", APP_VERSION);
+        titleRowBottom = ImGui::GetCursorPosY();
+    } else {
+        ImGui::SetWindowFontScale(1.4f);
+        ImGui::TextColored(ImVec4(.35f,.78f,1,1), "%s", locale::T("FPS Overlay"));
+        ImGui::SetWindowFontScale(1.0f);
+        ImGui::SameLine(); ImGui::TextColored(ImVec4(.45f,.45f,.5f,1), " %s", APP_VERSION);
+        titleRowBottom = ImGui::GetCursorPosY();
+        const float headerButtonsX = ImGui::GetWindowContentRegionMax().x - headerButtonsW;
+        DrawHeaderExternalLinkButtonsAt(headerButtonsX, headerY);
+    }
+
+    const float headerButtonsBottom = headerY + headerButtonsH;
+    float headerNextY = (titleRowBottom > headerButtonsBottom ? titleRowBottom : headerButtonsBottom) + 4.f;
+
+    if (g_updateAvailable) {
+        ImGui::SetCursorPosY(headerNextY);
+        if (rtl) {
+            const char* upd = locale::T("Update available!");
+            float bw = ImGui::CalcTextSize(upd).x + ImGui::GetStyle().FramePadding.x * 2.f;
+            ImGui::SetCursorPosX(ImGui::GetWindowContentRegionMax().x - bw);
+        }
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(.2f,.9f,.4f,1));
+        if (ImGui::SmallButton(locale::T("Update available!"))) {
+            ShellExecuteA(nullptr, "open",
+                "https://github.com/aneeskhan47/fps-overlay/releases/latest",
+                nullptr, nullptr, SW_SHOWNORMAL);
+        }
+        ImGui::PopStyleColor();
+        if (ImGui::IsItemHovered())
+            TooltipWrappedFmt("%s", locale::TF("Click to download %s", g_latestVersion));
+        headerNextY = ImGui::GetItemRectMax().y + 4.f;
+    }
+
+    ImGui::SetCursorPosY(headerNextY);
+    DrawDeveloperAttributionLine();
+    ImGui::SetCursorPosY(ImGui::GetCursorPosY() + ImGui::GetStyle().ItemSpacing.y);
+
+    ImGui::Separator();
+
+    const float footerH = 56.f;
+    const float bodyH = ImGui::GetContentRegionAvail().y - footerH;
+    const float sideW = kSettingsSidebarW;
+    const float gap = ImGui::GetStyle().ItemSpacing.x;
+    const float pageW = ImGui::GetContentRegionAvail().x - sideW - gap;
+
+    auto drawSidebar = [&]() {
+        ImGui::BeginChild("##settings_nav", ImVec2(sideW, bodyH), true);
+        const char* tabs[] = {
+            "Display", "GPU", "Frequency", "Appearance", "Temperature",
+            "Hotkeys", "Startup", "Language", "About"
+        };
+        for (int i = 0; i < SETTINGS_TAB_COUNT; ++i) {
+            bool sel = (g_Config.settingsTab == i);
+            if (ImGui::Selectable(locale::T(tabs[i]), sel))
+                g_Config.settingsTab = i;
+        }
+        ImGui::EndChild();
+    };
+
+    auto drawPage = [&](float width) {
+        ImGui::BeginChild("##settings_page", ImVec2(width, bodyH), true);
+
+        if (g_Config.settingsTab == SETTINGS_TAB_DISPLAY) {
+            RtlSectionTitle(locale::T("DISPLAY"));
+            ImGui::Spacing();
+            if (!g_isAdmin)
+                RtlCheckboxHint(locale::T("  FPS Counter (game)"), &g_Config.showFPS,
+                                locale::T("(needs admin!)"), ImVec4(.9f,.4f,.2f,1));
+            else
+                RtlCheckbox(locale::T("  FPS Counter (game)"), &g_Config.showFPS);
+            RtlCheckbox(locale::T("  CPU Usage"), &g_Config.showCpuUsage);
+            RtlCheckbox(locale::T("  CPU Temp"), &g_Config.showCpuTemp);
+            {
+                const bool lhwmBusy = !g_lhwmInitFinished.load(std::memory_order_acquire);
+                const bool lhwmBad = !g_lhwmAvailable || g_lhwmCpuPowerPath.empty();
+                if (lhwmBusy || lhwmBad)
+                    RtlCheckboxHint(locale::T("  CPU Power (W)"), &g_Config.showCpuPower,
+                                    locale::T(lhwmBusy ? "(loading…)" : "(unavailable)"),
+                                    lhwmBusy ? ImVec4(.55f,.55f,.58f,1) : ImVec4(.9f,.4f,.2f,1));
+                else
+                    RtlCheckbox(locale::T("  CPU Power (W)"), &g_Config.showCpuPower);
+            }
+            {
+                const bool lhwmBusy = !g_lhwmInitFinished.load(std::memory_order_acquire);
+                const bool lhwmBad = !g_lhwmAvailable || g_lhwmCpuFanPath.empty();
+                if (lhwmBusy || lhwmBad)
+                    RtlCheckboxHint(locale::T("  CPU Fan (RPM)"), &g_Config.showCpuFan,
+                                    locale::T(lhwmBusy ? "(loading…)" : "(unavailable)"),
+                                    lhwmBusy ? ImVec4(.55f,.55f,.58f,1) : ImVec4(.9f,.4f,.2f,1));
+                else
+                    RtlCheckbox(locale::T("  CPU Fan (RPM)"), &g_Config.showCpuFan);
+            }
+            RtlCheckbox(locale::T("  GPU Usage"), &g_Config.showGpuUsage);
+            {
+                // GPU rows: native readings (NVML / D3DKMT / PDH) first, LHWM sensors as fallback
+                auto gpuMetricRow = [](const char* label, bool* v, MetricState st) {
+                    if (st == METRIC_OK)
+                        RtlCheckbox(locale::T(label), v);
+                    else
+                        RtlCheckboxHint(locale::T(label), v,
+                                        locale::T(st == METRIC_LOADING ? "(loading…)" : "(unavailable)"),
+                                        st == METRIC_LOADING ? ImVec4(.55f,.55f,.58f,1) : ImVec4(.9f,.4f,.2f,1));
+                };
+                gpuMetricRow("  GPU Temp", &g_Config.showGpuTemp,
+                             GpuMetricState(g_gpuNative.tempC >= 0.f, !g_lhwmGpuTempPath.empty()));
+                gpuMetricRow("  GPU Power (W)", &g_Config.showGpuPower,
+                             GpuMetricState(g_gpuNative.powerW >= 0.f, !g_lhwmGpuPowerPath.empty()));
+                gpuMetricRow("  GPU Fan (RPM)", &g_Config.showGpuFan,
+                             GpuMetricState(g_gpuNative.fanRpm >= 0.f, !g_lhwmGpuFanPath.empty()));
+                gpuMetricRow("  GPU VRAM Usage", &g_Config.showVRAM,
+                             GpuMetricState(g_gpuNative.vramUsedGB >= 0.f, !g_lhwmGpuVramUsedPath.empty()));
+            }
+            RtlCheckbox(locale::T("  RAM Usage"), &g_Config.showRAM);
+            RtlCheckbox(locale::T("  Show process name"), &g_Config.showProcessName);
+            if (ImGui::IsItemHovered())
+                TooltipWrapped(locale::T("Tracked game / process label on the overlay (all layouts)."));
+            RtlCheckbox(locale::T("  Show Time"), &g_Config.showTime);
+            if (ImGui::IsItemHovered())
+                TooltipWrapped(locale::T("Current local time on the overlay (all layouts)."));
+            if (g_Config.showTime) {
+                ImGui::Indent(16.f);
+                const char* timeFormats[] = { locale::T("24 Hour"), locale::T("12 Hour (AM/PM)") };
+                ImGui::SetNextItemWidth(-1);
+                ImGui::Combo("##timefmt", &g_Config.timeFormat, timeFormats, 2);
+                RtlMutedText(locale::T("  Time Format"));
+                RtlCheckbox(locale::T("  Show Seconds"), &g_Config.timeShowSeconds);
+                ImGui::Unindent(16.f);
+            }
+        }
+        else if (g_Config.settingsTab == SETTINGS_TAB_GPU) {
+            RtlSectionTitle(locale::T("GPU SELECTION"));
+            ImGui::Spacing();
+            if (g_gpuCount > 0) {
+                const char* previewName = (g_Config.selectedGpu >= 0 && g_Config.selectedGpu < g_gpuCount)
+                    ? g_gpuList[g_Config.selectedGpu].name
+                    : locale::T("Select GPU...");
+                ImGui::SetNextItemWidth(-1);
+                if (ImGui::BeginCombo("##gpuselect", previewName)) {
+                    for (int i = 0; i < g_gpuCount; i++) {
+                        bool isSelected = (g_Config.selectedGpu == i);
+                        if (ImGui::Selectable(g_gpuList[i].name, isSelected))
+                            SelectGpu(i);
+                        if (isSelected) ImGui::SetItemDefaultFocus();
+                    }
+                    ImGui::EndCombo();
+                }
+                if (g_gpuCount > 1)
+                    RtlMutedText(locale::T("Multiple GPUs detected - select which to monitor"));
+            } else {
+                ImGui::TextColored(ImVec4(.55f,.55f,.58f,1), "%s",
+                    locale::T(!g_lhwmInitFinished.load(std::memory_order_acquire)
+                        ? "(loading…)" : "(unavailable)"));
+            }
+        }
+        else if (g_Config.settingsTab == SETTINGS_TAB_FREQUENCY) {
+            RtlSectionTitle(locale::T("FREQUENCY"));
+            ImGui::Spacing();
+            if (!g_lhwmInitFinished.load(std::memory_order_acquire)) {
+                ImGui::TextColored(ImVec4(.55f,.55f,.58f,1), "%s", locale::T("Initializing LibreHardwareMonitor…"));
+            } else if (!g_lhwmAvailable) {
+                ImGui::TextColored(ImVec4(.55f,.55f,.58f,1), "%s", locale::T("Requires LibreHardwareMonitor."));
+            } else {
+                RtlCheckbox(locale::T("  Show CPU frequency"), &g_Config.showCpuFreq);
+                if (g_Config.showCpuFreq) {
+                    ImGui::Indent();
+                    const char* cpuPrev = locale::T("(select sensor)");
+                    for (const auto& o : g_cpuClockOpts) {
+                        if (strcmp(g_Config.cpuFreqPath, o.second.c_str()) == 0) {
+                            cpuPrev = o.first.c_str();
+                            break;
+                        }
+                    }
+                    ImGui::SetNextItemWidth(-1);
+                    if (ImGui::BeginCombo("##cpuclkcombo", cpuPrev)) {
+                        for (const auto& o : g_cpuClockOpts) {
+                            bool isSel = (strcmp(g_Config.cpuFreqPath, o.second.c_str()) == 0);
+                            if (ImGui::Selectable(o.first.c_str(), isSel))
+                                snprintf(g_Config.cpuFreqPath, sizeof(g_Config.cpuFreqPath), "%s", o.second.c_str());
+                            if (isSel) ImGui::SetItemDefaultFocus();
+                        }
+                        ImGui::EndCombo();
+                    }
+                    if (g_cpuClockOpts.empty())
+                        ImGui::TextColored(ImVec4(.85f,.45f,.35f,1), "%s",
+                            locale::T("  No CPU clock sensors found."));
+                    ImGui::Unindent();
+                }
+            }
+            // GPU clock: native source (NVML / D3DKMT) needs no LHWM; LHWM sensors are
+            // added to the list once it has loaded.
+            if (g_gpuCount > 0) {
+                RtlCheckbox(locale::T("  Show GPU core frequency"), &g_Config.showGpuCoreFreq);
+                if (g_Config.showGpuCoreFreq) {
+                    ImGui::Indent();
+                    GpuInfo& gg = g_gpuList[g_Config.selectedGpu];
+                    const char* gpPrev = locale::T("(select sensor)");
+                    for (const auto& o : gg.coreClockOpts) {
+                        if (strcmp(g_Config.gpuCoreFreqPath, o.second.c_str()) == 0) {
+                            gpPrev = o.first.c_str();
+                            break;
+                        }
+                    }
+                    ImGui::SetNextItemWidth(-1);
+                    if (ImGui::BeginCombo("##gpclkcombo", gpPrev)) {
+                        for (const auto& o : gg.coreClockOpts) {
+                            bool isSel = (strcmp(g_Config.gpuCoreFreqPath, o.second.c_str()) == 0);
+                            if (ImGui::Selectable(o.first.c_str(), isSel))
+                                snprintf(g_Config.gpuCoreFreqPath, sizeof(g_Config.gpuCoreFreqPath), "%s", o.second.c_str());
+                            if (isSel) ImGui::SetItemDefaultFocus();
+                        }
+                        ImGui::EndCombo();
+                    }
+                    if (gg.coreClockOpts.empty() && !g_lhwmInitFinished.load(std::memory_order_acquire))
+                        ImGui::TextColored(ImVec4(.55f,.55f,.58f,1), "%s", locale::T("(loading…)"));
+                    else if (gg.coreClockOpts.empty())
+                        ImGui::TextColored(ImVec4(.85f,.45f,.35f,1), "%s",
+                            locale::T("  No GPU core clock sensors for this GPU."));
+                    ImGui::Unindent();
+                }
+            }
+        }
+        else if (g_Config.settingsTab == SETTINGS_TAB_APPEARANCE) {
+            RtlSectionTitle(locale::T("POSITION"));
+            ImGui::Spacing();
+            int prevPos = g_Config.position;
+            if (locale::IsRtl()) {
+                // Stack vertically in RTL — horizontal SameLine rows fight mirrored radios.
+                RtlRadioButton(locale::T("Top Right"), &g_Config.position, POS_TOP_RIGHT);
+                RtlRadioButton(locale::T("Top Center"), &g_Config.position, POS_TOP_CENTER);
+                RtlRadioButton(locale::T("Top Left"), &g_Config.position, POS_TOP_LEFT);
+                RtlRadioButton(locale::T("Bottom Right"), &g_Config.position, POS_BOTTOM_RIGHT);
+                RtlRadioButton(locale::T("Bottom Center"), &g_Config.position, POS_BOTTOM_CENTER);
+                RtlRadioButton(locale::T("Bottom Left"), &g_Config.position, POS_BOTTOM_LEFT);
+            } else {
+                RtlRadioButton(locale::T("Top Left"), &g_Config.position, POS_TOP_LEFT);
+                ImGui::SameLine(0, 16);
+                RtlRadioButton(locale::T("Top Center"), &g_Config.position, POS_TOP_CENTER);
+                ImGui::SameLine(0, 16);
+                RtlRadioButton(locale::T("Top Right"), &g_Config.position, POS_TOP_RIGHT);
+                RtlRadioButton(locale::T("Bottom Left"), &g_Config.position, POS_BOTTOM_LEFT);
+                ImGui::SameLine(0, 16);
+                RtlRadioButton(locale::T("Bottom Center"), &g_Config.position, POS_BOTTOM_CENTER);
+                ImGui::SameLine(0, 16);
+                RtlRadioButton(locale::T("Bottom Right"), &g_Config.position, POS_BOTTOM_RIGHT);
+            }
+            if (g_Config.position != prevPos) {
+                g_Config.customX = -1.0f;
+                g_Config.customY = -1.0f;
+            }
+            RtlMutedText(locale::T("Hold CTRL to drag or right-click overlay"));
+
+            ImGui::Spacing(); ImGui::Spacing();
+            RtlSectionTitle(locale::T("LAYOUT"));
+            ImGui::Spacing();
+            RtlRadioButton(locale::T("  Vertical (default)"), &g_Config.layoutStyle, LAYOUT_VERTICAL);
+            RtlRadioButton(locale::T("  Horizontal compact"), &g_Config.layoutStyle, LAYOUT_HORIZONTAL);
+            RtlRadioButton(locale::T("  Steam-like bar"), &g_Config.layoutStyle, LAYOUT_STEAM);
+            if (ImGui::IsItemHovered())
+                TooltipWrapped(locale::T(
+                    "Black bar with Steam-style FPS / CPU / GPU labels.\n"
+                    "Same stats as horizontal compact (temps, VRAM/RAM detail, process name).\n"
+                    "At 100% size, text matches vertical/horizontal scale."));
+            ImGui::Spacing();
+            RtlSectionTitle(locale::T("Overlay size"));
+            ImGui::SetNextItemWidth(-1);
+            ImGui::SliderInt("##ovscale", &g_Config.overlayScale, 50, 200, "%d%%");
+            if (ImGui::IsItemHovered())
+                TooltipWrapped(locale::T(
+                    "Text and spacing scale for vertical, horizontal, and Steam-like layouts.\n"
+                    "Hold CTRL on the overlay and drag to move."));
+
+            ImGui::Spacing(); ImGui::Spacing();
+            RtlCheckbox(locale::T("No background (text only)"), &g_Config.transparentBackground);
+            if (ImGui::IsItemHovered())
+                TooltipWrapped(locale::T("Render overlay text without a background panel."));
+            RtlSectionTitle(locale::T("Background opacity"));
+            ImGui::BeginDisabled(g_Config.transparentBackground);
+            ImGui::SetNextItemWidth(-1);
+            ImGui::SliderInt("##opac", &g_Config.opacity, 0, 100, "%d%%");
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                TooltipWrapped(locale::T("Background transparency for all layouts (0%% = invisible, default 85%%)."));
+            RtlSectionTitle(locale::T("Text opacity"));
+            ImGui::SetNextItemWidth(-1);
+            ImGui::SliderInt("##txtopac", &g_Config.textOpacity, 20, 100, "%d%%");
+            if (ImGui::IsItemHovered())
+                TooltipWrapped(locale::T("Overlay text transparency (independent of background)."));
+        }
+        else if (g_Config.settingsTab == SETTINGS_TAB_TEMPERATURE) {
+            RtlSectionTitle(locale::T("TEMPERATURE"));
+            ImGui::Spacing();
+            int tempUnit = g_Config.useFahrenheit ? 1 : 0;
+            if (locale::IsRtl()) {
+                RtlRadioButton(locale::T("Celsius"), &tempUnit, 0);
+                if (tempUnit == 0) g_Config.useFahrenheit = false;
+                RtlRadioButton(locale::T("Fahrenheit"), &tempUnit, 1);
+                if (tempUnit == 1) g_Config.useFahrenheit = true;
+            } else {
+                if (RtlRadioButton(locale::T("Celsius"), &tempUnit, 0)) g_Config.useFahrenheit = false;
+                ImGui::SameLine(0,24);
+                if (RtlRadioButton(locale::T("Fahrenheit"), &tempUnit, 1)) g_Config.useFahrenheit = true;
+            }
+        }
+        else if (g_Config.settingsTab == SETTINGS_TAB_HOTKEYS) {
+            RtlSectionTitle(locale::T("HOTKEYS"));
+            ImGui::Spacing();
+            DrawHotkeyRow("Toggle:", 1, g_Config.toggleKey);
+            DrawHotkeyRow("Exit:", 2, g_Config.exitKey);
+        }
+        else if (g_Config.settingsTab == SETTINGS_TAB_STARTUP) {
+            RtlSectionTitle(locale::T("STARTUP"));
+            ImGui::Spacing();
+            RtlCheckbox(locale::T("  Start overlay immediately"), &g_Config.autoStart);
+            if (ImGui::IsItemHovered())
+                TooltipWrapped(locale::T("Skip this window and start the overlay directly next time"));
+        }
+        else if (g_Config.settingsTab == SETTINGS_TAB_LANGUAGE) {
+            RtlSectionTitle(locale::T("LANGUAGE"));
+            ImGui::Spacing();
+            struct LangOpt { const char* code; const char* labelKey; };
+            static const LangOpt kLangs[] = {
+                { "en-US", "English" },
+                { "zh-CN", "Simplified Chinese" },
+                { "ar",    "Arabic" },
+                { "fa",    "Persian" },
+                { "fr",    "French" },
+                { "nl",    "Dutch" },
+                { "de",    "German" },
+                { "it",    "Italian" },
+                { "es",    "Spanish" },
+                { "pt-BR", "Portuguese" },
+                { "pt-PT", "Portuguese (Portugal)" },
+                { "ja",    "Japanese" },
+                { "ko",    "Korean" },
+                { "ru",    "Russian" },
+                { "pl",    "Polish" },
+                { "tr",    "Turkish" },
+            };
+            int langIdx = 0;
+            bool matched = false;
+            for (int i = 0; i < (int)(sizeof(kLangs) / sizeof(kLangs[0])); ++i) {
+                if (_stricmp(g_Config.language, kLangs[i].code) == 0) {
+                    langIdx = i;
+                    matched = true;
+                    break;
+                }
+            }
+            if (!matched) {
+                for (int i = 0; i < (int)(sizeof(kLangs) / sizeof(kLangs[0])); ++i) {
+                    const char* code = kLangs[i].code;
+                    const size_t n = strlen(code);
+                    size_t primaryLen = n;
+                    for (size_t k = 0; k < n; ++k) {
+                        if (code[k] == '-' || code[k] == '_') { primaryLen = k; break; }
+                    }
+                    if (_strnicmp(g_Config.language, code, (int)primaryLen) == 0 &&
+                        (g_Config.language[primaryLen] == '\0' ||
+                         g_Config.language[primaryLen] == '-' ||
+                         g_Config.language[primaryLen] == '_')) {
+                        langIdx = i;
+                        break;
+                    }
+                }
+            }
+            for (int i = 0; i < (int)(sizeof(kLangs) / sizeof(kLangs[0])); ++i) {
+                if (RtlRadioButton(locale::T(kLangs[i].labelKey), &langIdx, i))
+                    ApplyLanguage(kLangs[i].code);
+            }
+        }
+        else if (g_Config.settingsTab == SETTINGS_TAB_ABOUT) {
+            RtlSectionTitle(locale::T("DETECTED HARDWARE"));
+            ImGui::Spacing();
+            RtlLabeledValue("CPU:  ", g_cpuName);
+            RtlLabeledValue("GPU:  ", g_gpuName);
+            ImGui::Spacing(); ImGui::Spacing();
+            if (ImGui::Button(locale::T("View on GitHub"), ImVec2(-1, 0)))
+                ShellExecuteA(nullptr, "open", "https://github.com/aneeskhan47/fps-overlay",
+                              nullptr, nullptr, SW_SHOWNORMAL);
+            if (ImGui::Button(locale::T("Buy me a coffee"), ImVec2(-1, 0)))
+                ShellExecuteA(nullptr, "open", "https://ko-fi.com/aneeskhan47",
+                              nullptr, nullptr, SW_SHOWNORMAL);
+            ImGui::Spacing();
+            DrawDeveloperAttributionLine();
+        }
+
+        ImGui::EndChild();
+    };
+
+    // Dear ImGui has no RTL layout mode — mirror by explicit widths:
+    // LTR: [nav | page]   RTL: [page | nav]
+    if (!rtl) {
+        drawSidebar();
+        ImGui::SameLine(0, gap);
+        drawPage(pageW);
+    } else {
+        drawPage(pageW);
+        ImGui::SameLine(0, gap);
+        drawSidebar();
+    }
+
+    ImGui::Spacing();
+    ImGui::PushStyleColor(ImGuiCol_Button,        ImVec4(.12f,.56f,.37f,1));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered,  ImVec4(.16f,.68f,.44f,1));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive,   ImVec4(.10f,.48f,.32f,1));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8);
+    const bool lhwmBusy = !g_lhwmInitFinished.load(std::memory_order_acquire);
+    const char* startBtnLabel = lhwmBusy
+        ? locale::T("Initializing LibreHardwareMonitor…")
+        : locale::T("Start Overlay");
+    ImGui::BeginDisabled(lhwmBusy);
+    if (ImGui::Button(startBtnLabel, ImVec2(ImGui::GetContentRegionAvail().x, 42)))
+        g_Pending = CMD_START_OVERLAY;
+    ImGui::EndDisabled();
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor(3);
+
+    ImGui::End(); // ##cfg
+    Present(0.08f, 0.08f, 0.10f, 1);
+}

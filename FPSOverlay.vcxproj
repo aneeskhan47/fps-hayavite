@@ -99,6 +99,26 @@
   
   <ItemGroup>
     <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\app\app_state.cpp" />
+    <ClCompile Include="src\app\pawnio.cpp" />
+    <ClCompile Include="src\app\update_checker.cpp" />
+    <ClCompile Include="src\app\window.cpp" />
+    <ClCompile Include="src\config\config.cpp" />
+    <ClCompile Include="src\core\format.cpp" />
+    <ClCompile Include="src\core\sensor_names.cpp" />
+    <ClCompile Include="src\core\stats_logic.cpp" />
+    <ClCompile Include="src\core\version_util.cpp" />
+    <ClCompile Include="src\stats\cpu_usage.cpp" />
+    <ClCompile Include="src\stats\lhwm_scan.cpp" />
+    <ClCompile Include="src\stats\live_stats.cpp" />
+    <ClCompile Include="src\stats\sensors.cpp" />
+    <ClCompile Include="src\stats\system_info.cpp" />
+    <ClCompile Include="src\stats\wmi_temp.cpp" />
+    <ClCompile Include="src\ui\overlay_window.cpp" />
+    <ClCompile Include="src\ui\settings_window.cpp" />
+    <ClCompile Include="src\ui\theme.cpp" />
+    <ClCompile Include="src\ui\widgets.cpp" />
+    <ClCompile Include="src\fps\frame_window.cpp" />
     <ClCompile Include="src\locale\locale.cpp" />
     <ClCompile Include="src\locale\rtl_shape.cpp" />
     <ClCompile Include="src\gpu\gpu_native.cpp" />
@@ -132,6 +152,29 @@
   </ItemGroup>
   
   <ItemGroup>
+    <ClInclude Include="src\app\app.h" />
+    <ClInclude Include="src\app\pawnio.h" />
+    <ClInclude Include="src\app\update_checker.h" />
+    <ClInclude Include="src\app\window.h" />
+    <ClInclude Include="src\config\config.h" />
+    <ClInclude Include="src\core\format.h" />
+    <ClInclude Include="src\core\sensor_names.h" />
+    <ClInclude Include="src\core\stats_logic.h" />
+    <ClInclude Include="src\core\version_util.h" />
+    <ClInclude Include="src\fps\fps_tracker.h" />
+    <ClInclude Include="src\fps\frame_window.h" />
+    <ClInclude Include="src\gpu\gpu_native.h" />
+    <ClInclude Include="src\stats\cpu_usage.h" />
+    <ClInclude Include="src\stats\gpu_info.h" />
+    <ClInclude Include="src\stats\lhwm_scan.h" />
+    <ClInclude Include="src\stats\live_stats.h" />
+    <ClInclude Include="src\stats\sensors.h" />
+    <ClInclude Include="src\stats\system_info.h" />
+    <ClInclude Include="src\stats\wmi_temp.h" />
+    <ClInclude Include="src\ui\overlay_window.h" />
+    <ClInclude Include="src\ui\settings_window.h" />
+    <ClInclude Include="src\ui\theme.h" />
+    <ClInclude Include="src\ui\widgets.h" />
     <ClInclude Include="src\locale\locale.h" />
     <ClInclude Include="src\locale\rtl_shape.h" />
     <ClInclude Include="libs\imgui\imgui.h" />

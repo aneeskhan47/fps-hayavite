@@ -1,0 +1,900 @@
+#include "ui/overlay_window.h"
+
+#include "app/app.h"
+#include "app/window.h"
+#include "config/config.h"
+#include "core/format.h"
+#include "fps/fps_tracker.h"
+#include "locale/locale.h"
+#include "stats/live_stats.h"
+#include "stats/sensors.h"
+#include "ui/theme.h"
+#include "ui/widgets.h"
+
+#include <cmath>
+#include <cstdio>
+
+#include "imgui.h"
+#include "imgui_internal.h"
+#include "imgui_impl_win32.h"
+#include "imgui_impl_dx11.h"
+
+static void FormatOverlayTime(const OverlayConfig& cfg, char* out, size_t outLen)
+{
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    FormatClockTime(st.wHour, st.wMinute, st.wSecond, cfg.timeFormat == TIME_FORMAT_12H,
+                    cfg.timeShowSeconds, locale::T("AM"), locale::T("PM"), out, outLen);
+}
+
+// Readings and state a layout draws from.
+struct OverlayLayoutCtx {
+    float ovSc;      // overlay scale (overlayScale / 100)
+    bool  ctrlHeld;  // CTRL interaction mode (drag / menu)
+    float gameFps;
+    float cpuUsage;
+    float ramUsed;
+    float ramTotal;
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+// STEAM-LIKE BAR (same stats as horizontal: FPS, CPU+temp, GPU+temp, VRAM/RAM, process line)
+// ═══════════════════════════════════════════════════════════════════════════
+static void DrawSteamLayout(const OverlayLayoutCtx& c)
+{
+    const float ovSc     = c.ovSc;
+    const bool  ctrlHeld = c.ctrlHeld;
+    const float gameFps  = c.gameFps;
+    const float cpuUsage = c.cpuUsage;
+    const float ramUsed  = c.ramUsed;
+    const float ramTotal = c.ramTotal;
+    (void)ovSc; (void)ctrlHeld; (void)gameFps; (void)cpuUsage; (void)ramUsed; (void)ramTotal;
+
+    const float ss = ovSc;
+    const float hs = 4.f * ss;
+    const float hsTight = 3.f * ss;
+
+    const ImVec4 labFps(0.92f, 0.52f, 0.58f, 1.f);  // muted pink-red (Steam-style label)
+    const ImVec4 labCpu(0.94f, 0.88f, 0.58f, 1.f);  // pale yellow
+    const ImVec4 labGpu(0.52f, 0.90f, 0.70f, 1.f);  // mint green
+    const ImVec4 sepC(0.55f, 0.55f, 0.58f, 1.f);
+
+    const bool showProcLine = g_Config.showFPS && g_Config.showProcessName && g_targetProcessName[0];
+    const bool showTimeLine = g_Config.showTime;
+    const bool showMetaLine = showProcLine || showTimeLine;
+    const float lineH = ImGui::GetTextLineHeightWithSpacing();
+
+    ImGui::SetWindowFontScale(1.0f * ss);
+
+    // Full-row hit target so CTRL+drag works on labels/values (not only padding)
+    ImVec2 steamRowStart = ImGui::GetCursorPos();
+    if (ctrlHeld) {
+        float rowH = lineH * (showMetaLine ? 2.45f : 1.55f);
+        float rowW = ImGui::GetContentRegionAvail().x;
+        if (rowW < 32.f)
+            rowW = ImGui::GetWindowWidth() - ImGui::GetCursorPos().x - ImGui::GetStyle().WindowPadding.x;
+        ImGui::InvisibleButton("##SteamBarDrag", ImVec2(rowW, rowH));
+        ImGuiWindow* wbar = ImGui::GetCurrentWindow();
+        if (ImGui::IsItemActive() && ImGui::IsMouseDragging(0))
+            ImGui::StartMouseMovingWindow(wbar);
+        ImGui::SetCursorPos(steamRowStart);
+    }
+
+    bool needSep = false;
+
+    auto FpsTierCol = [](float fps) -> ImVec4 {
+        if (fps >= 60.f) return ImVec4(.18f, .94f, .45f, 1.f);
+        if (fps >= 30.f) return ImVec4(1.f, .85f, .15f, 1.f);
+        return ImVec4(1.f, .25f, .25f, 1.f);
+    };
+
+    if (g_Config.showFPS) {
+        ImGui::TextColored(OvColV(labFps), "%s", locale::T("FPS"));
+        ImGui::SameLine(0, hsTight);
+        if (g_etwAvailable && gameFps > 0)
+            ImGui::TextColored(OvColV(FpsTierCol(gameFps)), "%.0f", gameFps);
+        else
+            ImGui::TextColored(OvColV(ImVec4(.50f, .50f, .55f, 1.f)), "---");
+        needSep = true;
+    }
+
+    const bool wantCpuHzSt  = g_Config.showCpuFreq && g_Config.cpuFreqPath[0] && g_lhwmAvailable;
+    const bool wantCpuPwrSt = g_Config.showCpuPower && !g_lhwmCpuPowerPath.empty() && g_lhwmAvailable;
+    const bool wantCpuFanSt = g_Config.showCpuFan && !g_lhwmCpuFanPath.empty() && g_lhwmAvailable;
+    if (g_Config.showCpuUsage || g_Config.showCpuTemp || wantCpuHzSt || wantCpuPwrSt || wantCpuFanSt) {
+        if (needSep) {
+            ImGui::SameLine(0, hs);
+            ImGui::TextColored(OvColV(sepC), "|");
+            ImGui::SameLine(0, hs);
+        }
+        ImGui::TextColored(OvColV(labCpu), "%s", locale::T("CPU"));
+        ImGui::SameLine(0, hsTight);
+        bool anyCpuSteam = false;
+        if (g_Config.showCpuUsage) {
+            ImGui::TextColored(OvColV(ColorByLoad(cpuUsage)), "%.0f%%", cpuUsage);
+            anyCpuSteam = true;
+        }
+        if (g_Config.showCpuTemp) {
+            if (g_cpuTempAvailable && g_cpuTemp > 0) {
+                if (anyCpuSteam) ImGui::SameLine(0, 2.f * ss);
+                float dispTemp = ToDisplayTemp(g_cpuTemp, g_Config.useFahrenheit);
+                ImVec4 tc = g_cpuTemp > 85 ? ImVec4(1, .3f, .3f, 1)
+                          : g_cpuTemp > 70 ? ImVec4(1, .85f, .15f, 1)
+                                           : ImVec4(.70f, .70f, .75f, 1);
+                ImGui::TextColored(OvColV(tc), "%s%.0f\xC2\xB0%s", anyCpuSteam ? " " : "", dispTemp,
+                                   g_Config.useFahrenheit ? "F" : "C");
+                anyCpuSteam = true;
+            } else if (!g_Config.showCpuUsage) {
+                ImGui::TextColored(OvColV(ImVec4(.50f, .50f, .55f, 1.f)), "---");
+                anyCpuSteam = true;
+            }
+        }
+        if (wantCpuHzSt) {
+            if (anyCpuSteam) {
+                ImGui::SameLine(0, hsTight);
+                ImGui::TextColored(OvColV(sepC), "|");
+                ImGui::SameLine(0, hsTight);
+            }
+            InlineFreqSparkMHz("##st_cpu", g_cpuSpark, g_cpuSparkN, g_cpuClockMHz,
+                               ImVec2(38.f * ss, 11.f * ss), 5.f * ss, ImVec4(.75f, .75f, .78f, 1.f));
+        }
+        if (wantCpuPwrSt && g_cpuPower > 0.f) {
+            if (anyCpuSteam) {
+                ImGui::SameLine(0, hsTight);
+                ImGui::TextColored(OvColV(sepC), "|");
+                ImGui::SameLine(0, hsTight);
+            }
+            ImGui::TextColored(OvCol(.85f, .78f, .55f, 1), "%s", locale::TF("%.0fW", g_cpuPower));
+        }
+        if (wantCpuFanSt) {
+            if (anyCpuSteam) {
+                ImGui::SameLine(0, hsTight);
+                ImGui::TextColored(OvColV(sepC), "|");
+                ImGui::SameLine(0, hsTight);
+            }
+            ImGui::TextColored(OvCol(.60f, .80f, .90f, 1), "%s", locale::TF("%.0frpm", g_cpuFanRpm));
+        }
+        needSep = true;
+    }
+
+    const bool wantGpuHzSt  = g_Config.showGpuCoreFreq && GpuClockAvailable();
+    const bool wantGpuPwrSt = g_Config.showGpuPower && GpuPowerAvailable();
+    const bool wantGpuFanSt = g_Config.showGpuFan && GpuFanAvailable();
+    if (g_Config.showGpuUsage || g_Config.showGpuTemp || wantGpuHzSt || wantGpuPwrSt || wantGpuFanSt) {
+        if (needSep) {
+            ImGui::SameLine(0, hs);
+            ImGui::TextColored(OvColV(sepC), "|");
+            ImGui::SameLine(0, hs);
+        }
+        float dispGpuLoad = g_gpuUsage;
+        float dispGpuTemp = g_gpuTemp;
+        bool hasGpuData = GpuStatsAvailable();
+        ImGui::TextColored(OvColV(labGpu), "%s", locale::T("GPU"));
+        ImGui::SameLine(0, hsTight);
+        if (hasGpuData) {
+            bool anyGpuSteam = false;
+            if (g_Config.showGpuUsage) {
+                ImGui::TextColored(OvColV(ColorByLoad(dispGpuLoad)), "%.0f%%", dispGpuLoad);
+                anyGpuSteam = true;
+            }
+            if (g_Config.showGpuTemp) {
+                if (dispGpuTemp > 0) {
+                    if (anyGpuSteam) ImGui::SameLine(0, 2.f * ss);
+                    float dispTemp = ToDisplayTemp(dispGpuTemp, g_Config.useFahrenheit);
+                    ImVec4 tc = dispGpuTemp > 85 ? ImVec4(1, .3f, .3f, 1)
+                              : dispGpuTemp > 70 ? ImVec4(1, .85f, .15f, 1)
+                                                 : ImVec4(.70f, .70f, .75f, 1);
+                    ImGui::TextColored(OvColV(tc), "%s%.0f\xC2\xB0%s", anyGpuSteam ? " " : "", dispTemp,
+                                       g_Config.useFahrenheit ? "F" : "C");
+                    anyGpuSteam = true;
+                } else if (!g_Config.showGpuUsage) {
+                    ImGui::TextColored(OvColV(ImVec4(.50f, .50f, .55f, 1.f)), "---");
+                    anyGpuSteam = true;
+                }
+            }
+            if (wantGpuHzSt) {
+                if (anyGpuSteam) {
+                    ImGui::SameLine(0, hsTight);
+                    ImGui::TextColored(OvColV(sepC), "|");
+                    ImGui::SameLine(0, hsTight);
+                }
+                InlineFreqSparkMHz("##st_gpu", g_gpuSpark, g_gpuSparkN, g_gpuCoreClockMHz,
+                                   ImVec2(38.f * ss, 11.f * ss), 5.f * ss, ImVec4(.75f, .75f, .78f, 1.f));
+            }
+            if (wantGpuPwrSt && g_gpuPower > 0.f) {
+                if (anyGpuSteam) {
+                    ImGui::SameLine(0, hsTight);
+                    ImGui::TextColored(OvColV(sepC), "|");
+                    ImGui::SameLine(0, hsTight);
+                }
+                ImGui::TextColored(OvCol(.85f, .78f, .55f, 1), "%s", locale::TF("%.0fW", g_gpuPower));
+            }
+            if (wantGpuFanSt) {
+                if (anyGpuSteam) {
+                    ImGui::SameLine(0, hsTight);
+                    ImGui::TextColored(OvColV(sepC), "|");
+                    ImGui::SameLine(0, hsTight);
+                }
+                ImGui::TextColored(OvCol(.60f, .80f, .90f, 1), "%s", locale::TF("%.0frpm", g_gpuFanRpm));
+            }
+        } else {
+            ImGui::TextColored(OvColV(ImVec4(.50f, .50f, .55f, 1.f)), "N/A");
+        }
+        needSep = true;
+    }
+
+    if (g_Config.showVRAM) {
+        float dispVramUsed = g_vramUsed;
+        float dispVramTotal = g_vramTotal;
+        if (dispVramTotal > 0.f) {
+            if (needSep) {
+                ImGui::SameLine(0, hs);
+                ImGui::TextColored(OvColV(sepC), "|");
+                ImGui::SameLine(0, hs);
+            }
+            float vramPct = (dispVramUsed / dispVramTotal) * 100.0f;
+            ImGui::TextColored(OvColV(ColorByLoad(vramPct)), "%s", locale::TF("VRAM %.0f%% %.1f/%.0fG", vramPct, dispVramUsed, dispVramTotal));
+            needSep = true;
+        }
+    }
+
+    if (g_Config.showRAM) {
+        if (needSep) {
+            ImGui::SameLine(0, hs);
+            ImGui::TextColored(OvColV(sepC), "|");
+            ImGui::SameLine(0, hs);
+        }
+        float pct = (ramUsed / ramTotal) * 100;
+        ImGui::TextColored(OvColV(ColorByLoad(pct)), "%s", locale::TF("RAM %.0f%% %.1f/%.0fG", pct, ramUsed, ramTotal));
+    }
+
+    if (showMetaLine) {
+        char timeBuf[32] = {};
+        if (showTimeLine)
+            FormatOverlayTime(g_Config, timeBuf, sizeof(timeBuf));
+        ImGui::SetWindowFontScale(0.78f * ss);
+        if (showProcLine)
+            ImGui::TextColored(OvColV(ImVec4(.42f, .52f, .42f, 1.f)), "%s", g_targetProcessName);
+        if (showTimeLine) {
+            if (showProcLine) ImGui::SameLine(0, 10.f * ss);
+            ImGui::TextColored(OvColV(ImVec4(.55f, .65f, .78f, 1.f)), "%s", timeBuf);
+        }
+    }
+
+    ImGui::SetWindowFontScale(1.0f);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// HORIZONTAL COMPACT VIEW
+// ═══════════════════════════════════════════════════════════════════════════
+static void DrawHorizontalLayout(const OverlayLayoutCtx& c)
+{
+    const float ovSc     = c.ovSc;
+    const bool  ctrlHeld = c.ctrlHeld;
+    const float gameFps  = c.gameFps;
+    const float cpuUsage = c.cpuUsage;
+    const float ramUsed  = c.ramUsed;
+    const float ramTotal = c.ramTotal;
+    (void)ovSc; (void)ctrlHeld; (void)gameFps; (void)cpuUsage; (void)ramUsed; (void)ramTotal;
+
+    ImGui::SetWindowFontScale(ovSc);
+    bool needSep = false;
+    
+    // FPS
+    if (g_Config.showFPS) {
+        if (g_etwAvailable && gameFps > 0) {
+            ImVec4 col = gameFps >= 60 ? ImVec4(.18f,.94f,.45f,1)
+                       : gameFps >= 30 ? ImVec4(1,.85f,.15f,1)
+                                       : ImVec4(1,.25f,.25f,1);
+            ImGui::TextColored(OvColV(col), "%s", locale::TF("FPS %.0f", gameFps));
+        } else {
+            ImGui::TextColored(OvCol(.50f,.50f,.55f,1), "%s", locale::T("FPS ---"));
+        }
+        needSep = true;
+    }
+
+    // CPU
+    {
+        const bool wantCpuHzHz =
+            g_Config.showCpuFreq && g_Config.cpuFreqPath[0] && g_lhwmAvailable;
+        const bool wantCpuPwrHz =
+            g_Config.showCpuPower && !g_lhwmCpuPowerPath.empty() && g_lhwmAvailable;
+        const bool wantCpuFanHz =
+            g_Config.showCpuFan && !g_lhwmCpuFanPath.empty() && g_lhwmAvailable;
+        if (g_Config.showCpuUsage || g_Config.showCpuTemp || wantCpuHzHz || wantCpuPwrHz || wantCpuFanHz) {
+            if (needSep) {
+                ImGui::SameLine();
+                ImGui::TextColored(OvColV(ImVec4(.35f, .35f, .40f, 1)), " | ");
+                ImGui::SameLine();
+            }
+            const bool hasCpuTempVal = g_cpuTempAvailable && g_cpuTemp > 0;
+            if (g_Config.showCpuUsage)
+                ImGui::TextColored(OvColV(ColorByLoad(cpuUsage)), "%s", locale::TF("CPU %.0f%%", cpuUsage));
+            else if (g_Config.showCpuTemp || wantCpuHzHz || wantCpuPwrHz || wantCpuFanHz)
+                ImGui::TextColored(OvCol(.78f, .78f, .82f, 1), "%s", locale::T("CPU"));
+
+            if (g_Config.showCpuTemp && hasCpuTempVal) {
+                float dispTemp = ToDisplayTemp(g_cpuTemp, g_Config.useFahrenheit);
+                ImVec4 tc = g_cpuTemp > 85 ? ImVec4(1, .3f, .3f, 1)
+                          : g_cpuTemp > 70 ? ImVec4(1, .85f, .15f, 1)
+                                           : ImVec4(.70f, .70f, .75f, 1);
+                if (g_Config.showCpuUsage) ImGui::SameLine(0, 2);
+                else ImGui::SameLine(0, 4);
+                ImGui::TextColored(OvColV(tc), "%.0f\xC2\xB0%s", dispTemp,
+                                   g_Config.useFahrenheit ? "F" : "C");
+            } else if (g_Config.showCpuTemp && !g_Config.showCpuUsage) {
+                ImGui::SameLine(0, 2);
+                ImGui::TextColored(OvCol(.50f, .50f, .55f, 1), "%s", locale::T("---"));
+            }
+
+            if (wantCpuHzHz) {
+                ImGui::SameLine();
+                ImGui::TextColored(OvColV(ImVec4(.35f, .35f, .40f, 1)), " | ");
+                ImGui::SameLine();
+                InlineFreqSparkMHz("##hz_cpu", g_cpuSpark, g_cpuSparkN, g_cpuClockMHz,
+                                   ImVec2(52.f * ovSc, 12.f * ovSc), 6.f * ovSc,
+                                   ImVec4(.62f, .62f, .68f, 1.f));
+            }
+            if (wantCpuPwrHz && g_cpuPower > 0.f) {
+                ImGui::SameLine(0, 2);
+                ImGui::TextColored(OvCol(.85f, .78f, .55f, 1), " %s", locale::TF("%.0fW", g_cpuPower));
+            }
+            if (wantCpuFanHz) {
+                ImGui::SameLine(0, 2);
+                ImGui::TextColored(OvCol(.60f, .80f, .90f, 1), " %s", locale::TF("%.0frpm", g_cpuFanRpm));
+            }
+            needSep = true;
+        }
+    }
+
+    // GPU stats via LHWM
+    {
+        const bool wantGpuHzHz =
+            g_Config.showGpuCoreFreq && GpuClockAvailable();
+        const bool wantGpuPwrHz =
+            g_Config.showGpuPower && GpuPowerAvailable();
+        const bool wantGpuFanHz =
+            g_Config.showGpuFan && GpuFanAvailable();
+        if (g_Config.showGpuUsage || g_Config.showGpuTemp || wantGpuHzHz || wantGpuPwrHz || wantGpuFanHz) {
+            if (needSep) {
+                ImGui::SameLine();
+                ImGui::TextColored(OvColV(ImVec4(.35f, .35f, .40f, 1)), " | ");
+                ImGui::SameLine();
+            }
+
+            float dispGpuLoad = g_gpuUsage;
+            float dispGpuTemp = g_gpuTemp;
+            bool hasGpuData = GpuStatsAvailable();
+
+            if (hasGpuData) {
+                if (g_Config.showGpuUsage)
+                    ImGui::TextColored(OvColV(ColorByLoad(dispGpuLoad)), "%s", locale::TF("GPU %.0f%%", dispGpuLoad));
+                else if (g_Config.showGpuTemp || wantGpuHzHz || wantGpuPwrHz || wantGpuFanHz)
+                    ImGui::TextColored(OvColV(ImVec4(.78f, .78f, .82f, 1)), "GPU");
+
+                if (g_Config.showGpuTemp && dispGpuTemp > 0) {
+                    float dispTemp = ToDisplayTemp(dispGpuTemp, g_Config.useFahrenheit);
+                    ImVec4 tc = dispGpuTemp > 85 ? ImVec4(1, .3f, .3f, 1)
+                              : dispGpuTemp > 70 ? ImVec4(1, .85f, .15f, 1)
+                                                 : ImVec4(.70f, .70f, .75f, 1);
+                    if (g_Config.showGpuUsage) ImGui::SameLine(0, 2);
+                    else ImGui::SameLine(0, 4);
+                    ImGui::TextColored(OvColV(tc), "%.0f\xC2\xB0%s", dispTemp,
+                                       g_Config.useFahrenheit ? "F" : "C");
+                } else if (g_Config.showGpuTemp && !g_Config.showGpuUsage) {
+                    ImGui::SameLine(0, 2);
+                    ImGui::TextColored(OvCol(.50f, .50f, .55f, 1), "%s", locale::T("---"));
+                }
+
+                if (wantGpuHzHz) {
+                    ImGui::SameLine();
+                    ImGui::TextColored(OvColV(ImVec4(.35f, .35f, .40f, 1)), " | ");
+                    ImGui::SameLine();
+                    InlineFreqSparkMHz("##hz_gpu", g_gpuSpark, g_gpuSparkN, g_gpuCoreClockMHz,
+                                       ImVec2(52.f * ovSc, 12.f * ovSc), 6.f * ovSc,
+                                       ImVec4(.62f, .62f, .68f, 1.f));
+                }
+                if (wantGpuPwrHz && g_gpuPower > 0.f) {
+                    ImGui::SameLine(0, 2);
+                    ImGui::TextColored(OvCol(.85f, .78f, .55f, 1), " %s", locale::TF("%.0fW", g_gpuPower));
+                }
+                if (wantGpuFanHz) {
+                    ImGui::SameLine(0, 2);
+                    ImGui::TextColored(OvCol(.60f, .80f, .90f, 1), " %s", locale::TF("%.0frpm", g_gpuFanRpm));
+                }
+            } else {
+                ImGui::TextColored(OvColV(ImVec4(.50f, .50f, .55f, 1)), "GPU N/A");
+            }
+            needSep = true;
+        }
+    }
+
+    // VRAM
+    if (g_Config.showVRAM) {
+        float dispVramUsed = g_vramUsed;
+        float dispVramTotal = g_vramTotal;
+        if (dispVramTotal > 0) {
+            if (needSep) { ImGui::SameLine(); ImGui::TextColored(OvColV(ImVec4(.35f,.35f,.40f,1)), " | "); ImGui::SameLine(); }
+            float vramPct = (dispVramUsed / dispVramTotal) * 100.0f;
+            ImGui::TextColored(OvColV(ColorByLoad(vramPct)), "%s", locale::TF("VRAM %.0f%% %.1f/%.0fG", vramPct, dispVramUsed, dispVramTotal));
+            needSep = true;
+        }
+    }
+    
+    // RAM
+    if (g_Config.showRAM) {
+        if (needSep) { ImGui::SameLine(); ImGui::TextColored(OvColV(ImVec4(.35f,.35f,.40f,1)), " | "); ImGui::SameLine(); }
+        float pct = (ramUsed / ramTotal) * 100;
+        ImGui::TextColored(OvColV(ColorByLoad(pct)), "%s", locale::TF("RAM %.0f%% %.1f/%.0fG", pct, ramUsed, ramTotal));
+    }
+    
+    // Process name / time on second line (compact)
+    if ((g_Config.showFPS && g_Config.showProcessName && g_targetProcessName[0]) || g_Config.showTime) {
+        char timeBuf[32] = {};
+        if (g_Config.showTime)
+            FormatOverlayTime(g_Config, timeBuf, sizeof(timeBuf));
+        ImGui::SetWindowFontScale(0.78f * ovSc);
+        if (g_Config.showFPS && g_Config.showProcessName && g_targetProcessName[0])
+            ImGui::TextColored(OvColV(ImVec4(.42f,.52f,.42f,1)), "%s", g_targetProcessName);
+        if (g_Config.showTime) {
+            if (g_Config.showFPS && g_Config.showProcessName && g_targetProcessName[0])
+                ImGui::SameLine(0, 10.f * ovSc);
+            ImGui::TextColored(OvColV(ImVec4(.55f,.65f,.78f,1)), "%s", timeBuf);
+        }
+        ImGui::SetWindowFontScale(ovSc);
+    }
+    ImGui::SetWindowFontScale(1.0f);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// VERTICAL VIEW (default)
+// ═══════════════════════════════════════════════════════════════════════════
+static void DrawVerticalLayout(const OverlayLayoutCtx& c)
+{
+    const float ovSc     = c.ovSc;
+    const bool  ctrlHeld = c.ctrlHeld;
+    const float gameFps  = c.gameFps;
+    const float cpuUsage = c.cpuUsage;
+    const float ramUsed  = c.ramUsed;
+    const float ramTotal = c.ramTotal;
+    (void)ovSc; (void)ctrlHeld; (void)gameFps; (void)cpuUsage; (void)ramUsed; (void)ramTotal;
+
+    ImGui::SetWindowFontScale(ovSc);
+    bool needSep = false;
+
+    // FPS
+    if (g_Config.showFPS) {
+        if (g_etwAvailable && gameFps > 0) {
+            ImVec4 col = gameFps >= 60 ? ImVec4(.18f,.94f,.45f,1)
+                       : gameFps >= 30 ? ImVec4(1,.85f,.15f,1)
+                                       : ImVec4(1,.25f,.25f,1);
+            ImGui::TextColored(OvColV(col), "%s", locale::TF("FPS  %.0f", gameFps));
+        } else {
+            ImGui::TextColored(OvCol(.50f,.50f,.55f,1), "%s", locale::T("FPS  ---"));
+        }
+        // Show tracked process name
+        if (g_Config.showProcessName) {
+            if (g_targetProcessName[0]) {
+                ImGui::SetWindowFontScale(0.82f * ovSc);
+                ImGui::TextColored(OvCol(.42f,.55f,.42f,1), "  %s", g_targetProcessName);
+                ImGui::SetWindowFontScale(ovSc);
+            } else {
+                ImGui::SetWindowFontScale(0.82f * ovSc);
+                ImGui::TextColored(OvCol(.50f,.50f,.55f,1), "%s", locale::T("  (no process)"));
+                ImGui::SetWindowFontScale(ovSc);
+            }
+        }
+        if (g_Config.showTime) {
+            char timeBuf[32];
+            FormatOverlayTime(g_Config, timeBuf, sizeof(timeBuf));
+            ImGui::SetWindowFontScale(0.82f * ovSc);
+            ImGui::TextColored(OvCol(.55f,.65f,.78f,1), "  %s", timeBuf);
+            ImGui::SetWindowFontScale(ovSc);
+        }
+        needSep = true;
+    } else if (g_Config.showTime) {
+        char timeBuf[32];
+        FormatOverlayTime(g_Config, timeBuf, sizeof(timeBuf));
+        ImGui::TextColored(OvCol(.55f,.65f,.78f,1), "%s", locale::TF("TIME  %s", timeBuf));
+        needSep = true;
+    }
+
+    // CPU
+    {
+        const bool wantCpuHzV =
+            g_Config.showCpuFreq && g_Config.cpuFreqPath[0] && g_lhwmAvailable;
+        const bool wantCpuPwrV =
+            g_Config.showCpuPower && !g_lhwmCpuPowerPath.empty() && g_lhwmAvailable;
+        const bool wantCpuFanV =
+            g_Config.showCpuFan && !g_lhwmCpuFanPath.empty() && g_lhwmAvailable;
+        if (g_Config.showCpuUsage || g_Config.showCpuTemp || wantCpuHzV || wantCpuPwrV || wantCpuFanV) {
+            if (needSep) {
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
+            }
+            const bool hasCpuTempVal = g_cpuTempAvailable && g_cpuTemp > 0;
+            if (g_Config.showCpuUsage)
+                ImGui::TextColored(OvColV(ColorByLoad(cpuUsage)), "%s", locale::TF("CPU  %.0f%%", cpuUsage));
+            if (g_Config.showCpuTemp && hasCpuTempVal) {
+                float dispTemp = ToDisplayTemp(g_cpuTemp, g_Config.useFahrenheit);
+                ImVec4 tc = g_cpuTemp > 85 ? ImVec4(1, .3f, .3f, 1)
+                          : g_cpuTemp > 70 ? ImVec4(1, .85f, .15f, 1)
+                                           : ImVec4(.70f, .70f, .75f, 1);
+                if (g_Config.showCpuUsage) ImGui::SameLine();
+                else ImGui::TextColored(OvCol(.82f, .82f, .88f, 1), "%s", locale::T("CPU  "));
+                if (!g_Config.showCpuUsage) ImGui::SameLine(0, 0);
+                ImGui::TextColored(OvColV(tc), "%.0f\xC2\xB0%s", dispTemp,
+                                   g_Config.useFahrenheit ? "F" : "C");
+            } else if (g_Config.showCpuTemp && !g_Config.showCpuUsage) {
+                ImGui::TextColored(OvColV(ImVec4(.50f, .50f, .55f, 1)), "CPU  ---");
+            }
+
+            if (wantCpuPwrV && g_cpuPower > 0.f)
+                ImGui::TextColored(OvCol(.85f, .78f, .55f, 1), "%s", locale::TF("PWR  %.0f W", g_cpuPower));
+            if (wantCpuFanV)
+                ImGui::TextColored(OvCol(.60f, .80f, .90f, 1), "%s", locale::TF("FAN  %.0f RPM", g_cpuFanRpm));
+            ImGui::SetWindowFontScale(0.82f * ovSc);
+            ImGui::TextColored(OvColV(ImVec4(.42f, .42f, .48f, 1)), "  %s", g_cpuName);
+            ImGui::SetWindowFontScale(ovSc);
+            if (wantCpuHzV) {
+                ImGui::Dummy(ImVec2(0, 3.f * ovSc));
+                ImGui::TextColored(OvCol(.48f, .58f, .65f, 1), "%s", locale::T("CPU MHz"));
+                ImGui::SameLine();
+                DrawMiniSpark("##vsp_cpu", g_cpuSpark, g_cpuSparkN, g_cpuClockMHz,
+                              ImVec2(130.f * ovSc, 24.f * ovSc));
+            }
+            needSep = true;
+        }
+    }
+
+    // GPU stats via LHWM
+    {
+        const bool wantGpuHzV =
+            g_Config.showGpuCoreFreq && GpuClockAvailable();
+        const bool wantGpuPwrV =
+            g_Config.showGpuPower && GpuPowerAvailable();
+        const bool wantGpuFanV =
+            g_Config.showGpuFan && GpuFanAvailable();
+        const bool gpuVertBlock = g_Config.showGpuUsage || g_Config.showGpuTemp || wantGpuHzV ||
+                                  (g_Config.showVRAM && GpuStatsAvailable()) ||
+                                  wantGpuPwrV || wantGpuFanV;
+        if (gpuVertBlock) {
+            if (needSep) {
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
+            }
+
+            float dispGpuLoad = g_gpuUsage;
+            float dispGpuTemp = g_gpuTemp;
+            float dispVramUsed = g_vramUsed;
+            float dispVramTotal = g_vramTotal;
+            bool hasGpuData = GpuStatsAvailable();
+
+            if (hasGpuData) {
+                if (g_Config.showGpuUsage)
+                    ImGui::TextColored(OvColV(ColorByLoad(dispGpuLoad)), "%s", locale::TF("GPU  %.0f%%", dispGpuLoad));
+                if (g_Config.showGpuTemp && dispGpuTemp > 0) {
+                    float dispTemp = ToDisplayTemp(dispGpuTemp, g_Config.useFahrenheit);
+                    ImVec4 tc = dispGpuTemp > 85 ? ImVec4(1, .3f, .3f, 1)
+                              : dispGpuTemp > 70 ? ImVec4(1, .85f, .15f, 1)
+                                                 : ImVec4(.70f, .70f, .75f, 1);
+                    if (g_Config.showGpuUsage) ImGui::SameLine();
+                    else ImGui::TextColored(OvCol(.82f, .82f, .88f, 1), "%s", locale::T("GPU  "));
+                    if (!g_Config.showGpuUsage) ImGui::SameLine(0, 0);
+                    ImGui::TextColored(OvColV(tc), "%.0f\xC2\xB0%s", dispTemp,
+                                       g_Config.useFahrenheit ? "F" : "C");
+                } else if (g_Config.showGpuTemp && !g_Config.showGpuUsage) {
+                    ImGui::TextColored(OvCol(.50f, .50f, .55f, 1), "%s", locale::T("GPU  ---"));
+                }
+                // VRAM usage
+                if (g_Config.showVRAM && dispVramTotal > 0) {
+                    float vramPct = (dispVramUsed / dispVramTotal) * 100.0f;
+                    ImGui::TextColored(OvColV(ColorByLoad(vramPct)), "%s", locale::TF("VRAM %.0f%%", vramPct));
+                    ImGui::SameLine();
+                    ImGui::TextColored(OvColV(ImVec4(.70f, .70f, .75f, 1)), " %.1f / %.0f GB", dispVramUsed,
+                                       dispVramTotal);
+                }
+                if (wantGpuPwrV && g_gpuPower > 0.f)
+                    ImGui::TextColored(OvCol(.85f, .78f, .55f, 1), "%s", locale::TF("PWR  %.0f W", g_gpuPower));
+                if (wantGpuFanV)
+                    ImGui::TextColored(OvCol(.60f, .80f, .90f, 1), "%s", locale::TF("FAN  %.0f RPM", g_gpuFanRpm));
+            } else {
+                ImGui::TextColored(OvCol(.50f, .50f, .55f, 1), "%s", locale::T("GPU  N/A"));
+            }
+            ImGui::SetWindowFontScale(0.82f * ovSc);
+            ImGui::TextColored(OvColV(ImVec4(.42f, .42f, .48f, 1)), "  %s", g_gpuName);
+            ImGui::SetWindowFontScale(ovSc);
+            if (wantGpuHzV && hasGpuData) {
+                ImGui::Dummy(ImVec2(0, 3.f * ovSc));
+                ImGui::TextColored(OvCol(.48f, .58f, .65f, 1), "%s", locale::T("GPU MHz"));
+                ImGui::SameLine();
+                DrawMiniSpark("##vsp_gpu", g_gpuSpark, g_gpuSparkN, g_gpuCoreClockMHz,
+                              ImVec2(130.f * ovSc, 24.f * ovSc));
+            }
+            needSep = true;
+        }
+    }
+
+    // RAM
+    if (g_Config.showRAM) {
+        if (needSep) { ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing(); }
+        float pct = (ramUsed / ramTotal) * 100;
+        ImGui::TextColored(OvColV(ColorByLoad(pct)), "%s", locale::TF("RAM  %.0f%%", pct));
+        ImGui::SameLine();
+        ImGui::TextColored(OvColV(ImVec4(.70f,.70f,.75f,1)), " %.1f / %.1f GB", ramUsed, ramTotal);
+    }
+    ImGui::SetWindowFontScale(1.0f);
+}
+
+void RunOverlayFrame()
+{
+    // ── Hotkeys (user-configurable) ──
+    if (GetAsyncKeyState(g_Config.toggleKey) & 1)
+        g_OvlVisible = !g_OvlVisible;
+    if (GetAsyncKeyState(g_Config.exitKey) & 1)
+        { g_Running = false; return; }
+
+    // ── Show/Hide window based on visibility flag ──
+    static bool wasVisible = true;
+    if (g_OvlVisible != wasVisible) {
+        ShowWindow(g_hwnd, g_OvlVisible ? SW_SHOWNA : SW_HIDE);
+        wasVisible = g_OvlVisible;
+    }
+
+    if (!g_OvlVisible) { Sleep(50); return; }
+
+    // ── Tracked process, CPU / GPU / RAM readings ──
+    UpdateLiveStats();
+    const float cpuUsage = g_cpuUsage;
+    const float ramUsed  = g_ramUsed;
+    const float ramTotal = g_ramTotal;
+
+    // ── Game FPS (from ETW) ──
+    float gameFps = fps::GetFps();
+
+    // ── Handle CTRL key for dragging / right-click menu ──
+    // Only respond to CTRL when cursor is hovering over the overlay
+    POINT cursorPt; GetCursorPos(&cursorPt);
+    bool cursorOverOverlay = PtInRect(&g_overlayBounds, cursorPt);
+    bool ctrlKeyDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+    bool leftMouseDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+    
+    // Track interaction and drag state separately
+    // - interactionActive: controls click-through and window flags
+    // - g_isDragging: controls VSync (set by ImGui's drag detection for accuracy)
+    static bool interactionActive = false;
+    
+    // Reset drag state when mouse released
+    if (!leftMouseDown) {
+        g_isDragging = false;
+    }
+    
+    // Enter interaction mode: Ctrl held AND cursor over overlay
+    if (ctrlKeyDown && cursorOverOverlay) {
+        interactionActive = true;
+    }
+    // Exit interaction mode: Ctrl released, OR (cursor left overlay AND not actively interacting)
+    else if (!ctrlKeyDown) {
+        interactionActive = false;
+        g_isDragging = false;
+    }
+    else if (!cursorOverOverlay && !leftMouseDown) {
+        // Only exit if cursor left AND not holding mouse button
+        interactionActive = false;
+    }
+    // While mouse is held, stay in interaction mode regardless of cursor position
+    
+    bool ctrlHeld = interactionActive;
+    
+    // Manage click-through state
+    // IMPORTANT: Don't re-enable click-through while mouse button is held
+    // (this would interrupt an ongoing drag operation)
+    static bool wasCtrlHeld = false;
+    if (ctrlHeld && !wasCtrlHeld) {
+        // Entering interaction mode - disable click-through
+        SetClickThrough(false);
+        wasCtrlHeld = true;
+    } else if (!ctrlHeld && wasCtrlHeld && !leftMouseDown) {
+        // Exiting interaction mode - re-enable click-through only if mouse is released
+        SetClickThrough(true);
+        wasCtrlHeld = false;
+    }
+    
+    // Right-click context menu (when CTRL is held AND right-click happens IN interaction mode)
+    // Track right mouse button state to detect fresh clicks (not clicks from elsewhere)
+    static bool rightMouseWasDown = false;
+    bool rightMouseDown = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+    bool rightMouseJustPressed = rightMouseDown && !rightMouseWasDown;
+    rightMouseWasDown = rightMouseDown;
+    
+    // Only show menu if right-click happened while already in interaction mode
+    if (ctrlHeld && rightMouseJustPressed) {
+        HMENU m = CreatePopupMenu();
+        AppendMenuUtf8(m, MF_STRING, IDM_HIDE, locale::T("Hide Overlay"));
+        AppendMenuUtf8(m, MF_STRING, IDM_RESET_POS, locale::T("Reset Position"));
+        AppendMenu(m, MF_SEPARATOR, 0, nullptr);
+        AppendMenuUtf8(m, MF_STRING, IDM_SETTINGS, locale::T("Settings"));
+        AppendMenuUtf8(m, MF_STRING, IDM_EXIT, locale::T("Exit"));
+        SetForegroundWindow(g_hwnd);
+        int cmd = TrackPopupMenu(m, TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY,
+                                 cursorPt.x, cursorPt.y, 0, g_hwnd, nullptr);
+        DestroyMenu(m);
+        switch (cmd) {
+            case IDM_HIDE:       g_OvlVisible = false;           break;
+            case IDM_RESET_POS:
+                g_Config.customX = -1.f;
+                g_Config.customY = -1.f;
+                g_overlayForceCornerSnap = true;
+                SaveConfig(g_Config);
+                break;
+            case IDM_SETTINGS: g_Pending = CMD_SHOW_SETTINGS;  break;
+            case IDM_EXIT:     g_Pending = CMD_EXIT;           break;
+        }
+    }
+
+    // ── ImGui frame ──
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGui::NewFrame();
+
+    // Position: use custom if set, otherwise use corner preset
+    // IMPORTANT: Don't set position during interaction mode - let ImGui handle dragging
+    float margin = (g_Config.layoutStyle == LAYOUT_STEAM) ? 0.f : 16.f;
+    RECT work{};
+    SystemParametersInfo(SPI_GETWORKAREA, 0, &work, 0);
+    const float wx = (float)work.left;
+    const float wy = (float)work.top;
+    const float sw = (float)(work.right - work.left);
+    const float sh = (float)(work.bottom - work.top);
+    ImVec2 pos, pivot = {0, 0};
+    bool hasCustomPos = (g_Config.customX >= 0 && g_Config.customY >= 0);
+    
+    if (hasCustomPos) {
+        // User has dragged the overlay - use their position
+        pos = ImVec2(g_Config.customX, g_Config.customY);
+    } else {
+        // Use corner preset (coordinates within primary monitor work area)
+        switch (g_Config.position) {
+            default:
+            case POS_TOP_LEFT:
+                pos = ImVec2(wx + margin, wy + margin);
+                pivot = {0, 0};
+                break;
+            case POS_TOP_CENTER:
+                pos = ImVec2(wx + sw * 0.5f, wy + margin);
+                pivot = {0.5f, 0};
+                break;
+            case POS_TOP_RIGHT:
+                pos = ImVec2(wx + sw - margin, wy + margin);
+                pivot = {1, 0};
+                break;
+            case POS_BOTTOM_LEFT:
+                pos = ImVec2(wx + margin, wy + sh - margin);
+                pivot = {0, 1};
+                break;
+            case POS_BOTTOM_CENTER:
+                pos = ImVec2(wx + sw * 0.5f, wy + sh - margin);
+                pivot = {0.5f, 1};
+                break;
+            case POS_BOTTOM_RIGHT:
+                pos = ImVec2(wx + sw - margin, wy + sh - margin);
+                pivot = {1, 1};
+                break;
+        }
+    }
+    
+    // Only set position when NOT in interaction mode to avoid fighting with ImGui's drag
+    // - When not interacting: set position (either corner preset or saved custom position)
+    // - When interacting (ctrlHeld): let ImGui manage position freely for smooth dragging
+    // - g_overlayForceCornerSnap: after "Reset Position" menu, snap to corner even if CTRL still held
+    {
+        bool forceSnap = g_overlayForceCornerSnap;
+        if (forceSnap)
+            g_overlayForceCornerSnap = false;
+        if (!ctrlHeld || forceSnap) {
+            ImGui::SetNextWindowPos(pos, hasCustomPos ? ImGuiCond_Once : ImGuiCond_Always, pivot);
+        }
+    }
+    
+    ImGui::SetNextWindowBgAlpha(OverlayBgAlpha(ctrlHeld));
+
+    const float ovSc = g_Config.overlayScale / 100.f;
+
+    // Window flags - allow dragging when CTRL is held
+    ImGuiWindowFlags wf =
+        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
+        ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
+    
+    if (!ctrlHeld) {
+        wf |= ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoInputs;
+    }
+
+    if (g_Config.layoutStyle == LAYOUT_STEAM) {
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.f * ovSc, 6.f * ovSc));
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.f * ovSc, 2.f * ovSc));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.f);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
+        const float steamBgA = g_Config.transparentBackground && !ctrlHeld ? 0.f : 1.f;
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.f, 0.f, 0.f, steamBgA));
+        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.22f, 0.22f, 0.24f, 0.f));
+    }
+
+    ImGui::Begin("##ovl", nullptr, wf);
+    
+    // Update overlay bounds for hit-testing (used for context menu check)
+    {
+        ImVec2 wPos = ImGui::GetWindowPos();
+        ImVec2 wSize = ImGui::GetWindowSize();
+        g_overlayBounds.left   = (LONG)wPos.x;
+        g_overlayBounds.top    = (LONG)wPos.y;
+        g_overlayBounds.right  = (LONG)(wPos.x + wSize.x);
+        g_overlayBounds.bottom = (LONG)(wPos.y + wSize.y);
+    }
+    
+    // Save position when dragged and update drag state
+    if (ctrlHeld) {
+        ImVec2 winPos = ImGui::GetWindowPos();
+        g_Config.customX = winPos.x;
+        g_Config.customY = winPos.y;
+        
+        // Disable VSync as soon as user clicks in interaction mode
+        // (don't wait for drag threshold - this prevents initial lag)
+        if (leftMouseDown) {
+            g_isDragging = true;
+        }
+    }
+    
+    // ── Draw glowing border when CTRL is held ──
+    if (ctrlHeld) {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        ImVec2 wMin = ImGui::GetWindowPos();
+        ImVec2 wMax = ImVec2(wMin.x + ImGui::GetWindowSize().x, wMin.y + ImGui::GetWindowSize().y);
+        
+        // Animated glow effect (pulsing)
+        float t = (float)fmod(ImGui::GetTime() * 2.0, 3.14159 * 2.0);
+        float glow = 0.6f + 0.4f * sinf(t);
+        
+        // Draw multiple borders for glow effect (outer to inner)
+        ImU32 glowColor1 = IM_COL32(80, 180, 255, (int)(40 * glow));
+        ImU32 glowColor2 = IM_COL32(80, 180, 255, (int)(80 * glow));
+        ImU32 glowColor3 = IM_COL32(100, 200, 255, (int)(160 * glow));
+        ImU32 coreColor  = IM_COL32(120, 220, 255, (int)(255 * glow));
+        
+        dl->AddRect(ImVec2(wMin.x - 4, wMin.y - 4), ImVec2(wMax.x + 4, wMax.y + 4), glowColor1, 8.0f, 0, 3.0f);
+        dl->AddRect(ImVec2(wMin.x - 2, wMin.y - 2), ImVec2(wMax.x + 2, wMax.y + 2), glowColor2, 6.0f, 0, 2.0f);
+        dl->AddRect(ImVec2(wMin.x - 1, wMin.y - 1), ImVec2(wMax.x + 1, wMax.y + 1), glowColor3, 4.0f, 0, 1.5f);
+        dl->AddRect(wMin, wMax, coreColor, 4.0f, 0, 1.0f);
+    }
+
+    const OverlayLayoutCtx ctx = { ovSc, ctrlHeld, gameFps, cpuUsage, ramUsed, ramTotal };
+    if (g_Config.layoutStyle == LAYOUT_STEAM)
+        DrawSteamLayout(ctx);
+    else if (g_Config.layoutStyle == LAYOUT_HORIZONTAL)
+        DrawHorizontalLayout(ctx);
+    else
+        DrawVerticalLayout(ctx);
+
+    // ── Show helper text when CTRL is held ──
+    if (ctrlHeld) {
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        float helpSc = 0.85f * ovSc;
+        ImGui::SetWindowFontScale(helpSc);
+        ImGui::TextColored(OvCol(0.5f, 0.75f, 1.0f, 1.0f), "%s", locale::T("Drag to move | Right-click for menu"));
+        ImGui::SetWindowFontScale(1.0f);
+    }
+
+    ImGui::End();
+
+    if (g_Config.layoutStyle == LAYOUT_STEAM) {
+        ImGui::PopStyleColor(2);
+        ImGui::PopStyleVar(4);
+    }
+
+    Present(0, 0, 0, 0);
+}

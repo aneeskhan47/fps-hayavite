@@ -2,6 +2,7 @@
 // See fps_tracker.h for the public contract.
 
 #include "fps_tracker.h"
+#include "frame_window.h"
 
 #include "PresentData/PresentMonTraceConsumer.hpp"
 #include "PresentData/PresentMonTraceSession.hpp"
@@ -46,9 +47,8 @@ void AnalysisLoop()
     const uint64_t windowTicks = (uint64_t)(kWindowSeconds * qpcFreq);
 
     uint32_t trackedPid = 0;
-    // PresentStartTime history per swap chain of the target process. Games may own
-    // several swap chains (launcher UI, tool windows); the busiest one is the game view.
-    std::unordered_map<uint64_t, std::deque<uint64_t>> chains;
+    // PresentStartTime history per swap chain of the target process (see frame_window.h).
+    ChainHistory chains;
     auto lastPresentSeen = std::chrono::steady_clock::now();
 
     std::vector<std::shared_ptr<PresentEvent>> presents;
@@ -94,23 +94,8 @@ void AnalysisLoop()
             continue;
         }
 
-        // Trim every chain to the window ending at its newest present; pick the busiest.
-        const std::deque<uint64_t>* best = nullptr;
-        for (auto it = chains.begin(); it != chains.end();) {
-            auto& times = it->second;
-            const uint64_t newest = times.back();
-            while (!times.empty() && newest - times.front() > windowTicks) times.pop_front();
-            if (times.empty()) { it = chains.erase(it); continue; }
-            if (!best || times.size() > best->size()) best = &times;
-            ++it;
-        }
-
-        float value = 0.0f;
-        if (best && best->size() >= 2) {
-            const double span = (double)(best->back() - best->front()) / qpcFreq;
-            if (span > 0.0) value = (float)((double)(best->size() - 1) / span);
-        }
-        g_fps.store(value, std::memory_order_relaxed);
+        // Trim every chain to the window ending at its newest present; FPS of the busiest.
+        g_fps.store(TrimAndComputeFps(chains, windowTicks, qpcFreq), std::memory_order_relaxed);
     }
 }
 
