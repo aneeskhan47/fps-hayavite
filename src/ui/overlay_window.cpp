@@ -88,6 +88,56 @@ static void DrawLowsInline(const OverlayLayoutCtx& c, const ImVec4& labelCol, fl
     else      ImGui::TextColored(OvColV(kNoValueCol), "---");
 }
 
+// RAM / VRAM in the compact layouts (horizontal, Steam): "RAM 45% 7.2/16G", "RAM 45%" or
+// "RAM 7.2/16G" depending on MEM_SHOW_*.
+static void DrawMemoryCompact(const char* bothFmt, const char* pctFmt, const char* gbFmt,
+                              float used, float total, int mode)
+{
+    const float pct = total > 0.f ? used / total * 100.f : 0.f;
+    const ImVec4 col = OvColV(ColorByLoad(pct));
+    if (mode == MEM_SHOW_PERCENT)  ImGui::TextColored(col, "%s", locale::TF(pctFmt, pct));
+    else if (mode == MEM_SHOW_GB)  ImGui::TextColored(col, "%s", locale::TF(gbFmt, used, total));
+    else                           ImGui::TextColored(col, "%s", locale::TF(bothFmt, pct, used, total));
+}
+
+// RAM / VRAM row in the vertical layout: "RAM  45%  7.2 / 15.9 GB" (or percent / GB only).
+static void DrawMemoryVertical(const char* pctFmt, const char* label, float used, float total,
+                               int mode, const char* gbFmt)
+{
+    const float pct = total > 0.f ? used / total * 100.f : 0.f;
+    if (mode == MEM_SHOW_GB) {
+        ImGui::TextColored(OvColV(ColorByLoad(pct)), "%s", locale::T(label));
+        ImGui::SameLine();
+        ImGui::TextColored(OvColV(ColorByLoad(pct)), gbFmt, used, total);
+        return;
+    }
+    ImGui::TextColored(OvColV(ColorByLoad(pct)), "%s", locale::TF(pctFmt, pct));
+    if (mode == MEM_SHOW_BOTH) {
+        ImGui::SameLine();
+        ImGui::TextColored(OvColV(ImVec4(.70f, .70f, .75f, 1)), gbFmt, used, total);
+    }
+}
+
+static bool WantBattery()
+{
+    return g_Config.showBattery && g_battery.present && g_battery.percent >= 0;
+}
+
+static ImVec4 BatteryCol(const BatteryReading& b)
+{
+    if (b.charging)        return ImVec4(.33f, .82f, .52f, 1.f);
+    if (b.percent <= 15)   return ImVec4(1.f, .3f, .3f, 1.f);
+    if (b.percent <= 30)   return ImVec4(1.f, .85f, .15f, 1.f);
+    return ImVec4(.70f, .70f, .75f, 1.f);
+}
+
+// "AC" / "charging" after the battery percentage while plugged in.
+static void DrawBatteryPlugSuffix(float gap)
+{
+    if (!g_battery.pluggedIn) return;
+    ImGui::SameLine(0, gap);
+    ImGui::TextColored(OvColV(kNoValueCol), "%s", locale::T(g_battery.charging ? "charging" : "AC"));
+}
 // ═══════════════════════════════════════════════════════════════════════════
 // STEAM-LIKE BAR (same stats as horizontal: FPS, CPU+temp, GPU+temp, VRAM/RAM, process line)
 // ═══════════════════════════════════════════════════════════════════════════
@@ -294,8 +344,8 @@ static void DrawSteamLayout(const OverlayLayoutCtx& c)
                 ImGui::TextColored(OvColV(sepC), "|");
                 ImGui::SameLine(0, hs);
             }
-            float vramPct = (dispVramUsed / dispVramTotal) * 100.0f;
-            ImGui::TextColored(OvColV(ColorByLoad(vramPct)), "%s", locale::TF("VRAM %.0f%% %.1f/%.0fG", vramPct, dispVramUsed, dispVramTotal));
+            DrawMemoryCompact("VRAM %.0f%% %.1f/%.0fG", "VRAM %.0f%%", "VRAM %.1f/%.0fG", dispVramUsed,
+                              dispVramTotal, g_Config.vramDisplay);
             needSep = true;
         }
     }
@@ -306,8 +356,21 @@ static void DrawSteamLayout(const OverlayLayoutCtx& c)
             ImGui::TextColored(OvColV(sepC), "|");
             ImGui::SameLine(0, hs);
         }
-        float pct = (ramUsed / ramTotal) * 100;
-        ImGui::TextColored(OvColV(ColorByLoad(pct)), "%s", locale::TF("RAM %.0f%% %.1f/%.0fG", pct, ramUsed, ramTotal));
+        DrawMemoryCompact("RAM %.0f%% %.1f/%.0fG", "RAM %.0f%%", "RAM %.1f/%.0fG", ramUsed, ramTotal,
+                          g_Config.ramDisplay);
+        needSep = true;
+    }
+
+    if (WantBattery()) {
+        if (needSep) {
+            ImGui::SameLine(0, hs);
+            ImGui::TextColored(OvColV(sepC), "|");
+            ImGui::SameLine(0, hs);
+        }
+        ImGui::TextColored(OvColV(ImVec4(.60f, .80f, .90f, 1.f)), "%s", locale::T("BAT"));
+        ImGui::SameLine(0, hsTight);
+        ImGui::TextColored(OvColV(BatteryCol(g_battery)), "%d%%", g_battery.percent);
+        DrawBatteryPlugSuffix(hsTight);
     }
 
     if (showMetaLine) {
@@ -490,8 +553,8 @@ static void DrawHorizontalLayout(const OverlayLayoutCtx& c)
         float dispVramTotal = g_vramTotal;
         if (dispVramTotal > 0) {
             if (needSep) { ImGui::SameLine(); ImGui::TextColored(OvColV(ImVec4(.35f,.35f,.40f,1)), " | "); ImGui::SameLine(); }
-            float vramPct = (dispVramUsed / dispVramTotal) * 100.0f;
-            ImGui::TextColored(OvColV(ColorByLoad(vramPct)), "%s", locale::TF("VRAM %.0f%% %.1f/%.0fG", vramPct, dispVramUsed, dispVramTotal));
+            DrawMemoryCompact("VRAM %.0f%% %.1f/%.0fG", "VRAM %.0f%%", "VRAM %.1f/%.0fG", dispVramUsed,
+                              dispVramTotal, g_Config.vramDisplay);
             needSep = true;
         }
     }
@@ -499,8 +562,16 @@ static void DrawHorizontalLayout(const OverlayLayoutCtx& c)
     // RAM
     if (g_Config.showRAM) {
         if (needSep) { ImGui::SameLine(); ImGui::TextColored(OvColV(ImVec4(.35f,.35f,.40f,1)), " | "); ImGui::SameLine(); }
-        float pct = (ramUsed / ramTotal) * 100;
-        ImGui::TextColored(OvColV(ColorByLoad(pct)), "%s", locale::TF("RAM %.0f%% %.1f/%.0fG", pct, ramUsed, ramTotal));
+        DrawMemoryCompact("RAM %.0f%% %.1f/%.0fG", "RAM %.0f%%", "RAM %.1f/%.0fG", ramUsed, ramTotal,
+                          g_Config.ramDisplay);
+        needSep = true;
+    }
+
+    // Battery
+    if (WantBattery()) {
+        if (needSep) { ImGui::SameLine(); ImGui::TextColored(OvColV(ImVec4(.35f,.35f,.40f,1)), " | "); ImGui::SameLine(); }
+        ImGui::TextColored(OvColV(BatteryCol(g_battery)), "%s", locale::TF("BAT %d%%", g_battery.percent));
+        DrawBatteryPlugSuffix(4.f * ovSc);
     }
     
     // Process name / time on second line (compact)
@@ -674,11 +745,8 @@ static void DrawVerticalLayout(const OverlayLayoutCtx& c)
                 }
                 // VRAM usage
                 if (g_Config.showVRAM && dispVramTotal > 0) {
-                    float vramPct = (dispVramUsed / dispVramTotal) * 100.0f;
-                    ImGui::TextColored(OvColV(ColorByLoad(vramPct)), "%s", locale::TF("VRAM %.0f%%", vramPct));
-                    ImGui::SameLine();
-                    ImGui::TextColored(OvColV(ImVec4(.70f, .70f, .75f, 1)), " %.1f / %.0f GB", dispVramUsed,
-                                       dispVramTotal);
+                    DrawMemoryVertical("VRAM %.0f%%", "VRAM", dispVramUsed, dispVramTotal,
+                                       g_Config.vramDisplay, " %.1f / %.0f GB");
                 }
                 if (wantGpuPwrV && g_gpuPower > 0.f)
                     ImGui::TextColored(OvCol(.85f, .78f, .55f, 1), "%s", locale::TF("PWR  %.0f W", g_gpuPower));
@@ -704,10 +772,15 @@ static void DrawVerticalLayout(const OverlayLayoutCtx& c)
     // RAM
     if (g_Config.showRAM) {
         if (needSep) { ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing(); }
-        float pct = (ramUsed / ramTotal) * 100;
-        ImGui::TextColored(OvColV(ColorByLoad(pct)), "%s", locale::TF("RAM  %.0f%%", pct));
-        ImGui::SameLine();
-        ImGui::TextColored(OvColV(ImVec4(.70f,.70f,.75f,1)), " %.1f / %.1f GB", ramUsed, ramTotal);
+        DrawMemoryVertical("RAM  %.0f%%", "RAM ", ramUsed, ramTotal, g_Config.ramDisplay, " %.1f / %.1f GB");
+        needSep = true;
+    }
+
+    // Battery
+    if (WantBattery()) {
+        if (needSep) { ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing(); }
+        ImGui::TextColored(OvColV(BatteryCol(g_battery)), "%s", locale::TF("BAT  %d%%", g_battery.percent));
+        DrawBatteryPlugSuffix(6.f * ovSc);
     }
     ImGui::SetWindowFontScale(1.0f);
 }

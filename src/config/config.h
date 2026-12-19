@@ -33,6 +33,11 @@ enum SettingsTab {
 #define TIME_FORMAT_24H    0
 #define TIME_FORMAT_12H    1
 
+// RAM / VRAM text: percent and used / total GB, percent only, or GB only
+#define MEM_SHOW_BOTH    0
+#define MEM_SHOW_PERCENT 1
+#define MEM_SHOW_GB      2
+
 #define FREQ_PATH_MAX   260
 #define FREQ_SPARK_LEN  48
 
@@ -48,6 +53,9 @@ struct OverlayConfig {
     bool showGpuTemp = true;
     bool showVRAM = true;     // GPU VRAM usage
     bool showRAM  = true;
+    int  vramDisplay = MEM_SHOW_BOTH;  // MEM_SHOW_*
+    int  ramDisplay  = MEM_SHOW_BOTH;
+    bool showBattery = false;  // laptops: charge % and AC state
     bool showProcessName = true; // tracked game / process label (all layouts)
     bool showTime = false;
     int  timeFormat = TIME_FORMAT_24H; // TIME_FORMAT_24H or TIME_FORMAT_12H
@@ -77,6 +85,7 @@ struct OverlayConfig {
     char gpuCoreFreqPath[FREQ_PATH_MAX] = "";
     char language[32] = "en-US";
     int  settingsTab = SETTINGS_TAB_DISPLAY;
+    int  settingsWindowH = 0;  // settings window height chosen by the user (0 = default)
 };
 
 extern OverlayConfig g_Config;

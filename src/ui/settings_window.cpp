@@ -57,7 +57,9 @@ void RunSettingsFrame()
     ImGui::Begin("##cfg", nullptr,
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
-        ImGuiWindowFlags_NoSavedSettings);
+        ImGuiWindowFlags_NoSavedSettings |
+        // The page child scrolls on its own; the outer window must never need a scrollbar.
+        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 
 
     // ── Title ──
@@ -118,8 +120,12 @@ void RunSettingsFrame()
 
     ImGui::Separator();
 
-    const float footerH = 56.f;
-    const float bodyH = ImGui::GetContentRegionAvail().y - footerH;
+    // Below the sidebar / page row: item spacing, Spacing(), the 42 px Start button and the
+    // window's bottom padding. (A fixed 56 px was too small and made the outer window scroll.)
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float footerH = style.ItemSpacing.y * 2.f + 42.f + style.WindowPadding.y;
+    float bodyH = ImGui::GetContentRegionAvail().y - footerH;
+    if (bodyH < 80.f) bodyH = 80.f;
     const float sideW = kSettingsSidebarW;
     const float gap = ImGui::GetStyle().ItemSpacing.x;
     const float pageW = ImGui::GetContentRegionAvail().x - sideW - gap;
@@ -216,7 +222,25 @@ void RunSettingsFrame()
                 gpuMetricRow("  GPU VRAM Usage", &g_Config.showVRAM,
                              GpuMetricState(g_gpuNative.vramUsedGB >= 0.f, !g_lhwmGpuVramUsedPath.empty()));
             }
+            // RAM / VRAM: percent and GB, percent only, or GB only
+            auto memoryFormatCombo = [](const char* id, int* mode) {
+                const char* items[] = { locale::T("Percent and GB"), locale::T("Percent only"),
+                                        locale::T("GB only (used / total)") };
+                ImGui::Indent(16.f);
+                ImGui::SetNextItemWidth(-1);
+                ImGui::Combo(id, mode, items, 3);
+                ImGui::Unindent(16.f);
+            };
+            if (g_Config.showVRAM) memoryFormatCombo("##vramfmt", &g_Config.vramDisplay);
             RtlCheckbox(locale::T("  RAM Usage"), &g_Config.showRAM);
+            if (g_Config.showRAM) memoryFormatCombo("##ramfmt", &g_Config.ramDisplay);
+            if (g_battery.present)
+                RtlCheckbox(locale::T("  Battery"), &g_Config.showBattery);
+            else
+                RtlCheckboxHint(locale::T("  Battery"), &g_Config.showBattery, locale::T("(no battery)"),
+                                ImVec4(.55f,.55f,.58f,1));
+            if (ImGui::IsItemHovered())
+                TooltipWrapped(locale::T("Battery charge and whether the laptop is plugged in."));
             RtlCheckbox(locale::T("  Show process name"), &g_Config.showProcessName);
             if (ImGui::IsItemHovered())
                 TooltipWrapped(locale::T("Tracked game / process label on the overlay (all layouts)."));

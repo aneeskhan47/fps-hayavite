@@ -151,6 +151,34 @@ void BringOverlayToTop()
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
 }
 
+static RECT PrimaryWorkArea()
+{
+    RECT wa{};
+    SystemParametersInfo(SPI_GETWORKAREA, 0, &wa, 0);
+    return wa;
+}
+
+int SettingsWindowMinHeight()
+{
+    const RECT wa = PrimaryWorkArea();
+    const int workH = wa.bottom - wa.top;
+    return workH > 0 && workH < kConfigDlgMinOuterH ? workH : kConfigDlgMinOuterH;
+}
+
+void GetSettingsWindowRect(int* x, int* y, int* w, int* h)
+{
+    const RECT wa = PrimaryWorkArea();
+    const int workW = wa.right - wa.left;
+    const int workH = wa.bottom - wa.top;
+    int height = g_Config.settingsWindowH > 0 ? g_Config.settingsWindowH : kConfigDlgDefaultOuterH;
+    if (height > workH) height = workH;  // 768p laptops: keep the Start button on screen
+    if (height < SettingsWindowMinHeight()) height = SettingsWindowMinHeight();
+    *w = kConfigDlgOuterW;
+    *h = height;
+    *x = wa.left + (workW - kConfigDlgOuterW) / 2;
+    *y = wa.top + (workH - height) / 2;
+}
+
 void SwitchToOverlay()
 {
     ShutdownBackends();
@@ -191,12 +219,11 @@ void SwitchToConfig()
     ShutdownBackends();
     DestroyWindow(g_hwnd);
 
-    const int ch = 820;
-    int cx = (GetSystemMetrics(SM_CXSCREEN) - kConfigDlgOuterW) / 2;
-    int cy = (GetSystemMetrics(SM_CYSCREEN) - ch) / 2;
+    int cx, cy, cw, ch;
+    GetSettingsWindowRect(&cx, &cy, &cw, &ch);
     g_hwnd = CreateWindowEx(0, "FPSOverlay", "FPS Overlay",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_THICKFRAME,
-        cx, cy, kConfigDlgOuterW, ch, nullptr, nullptr, g_hInstance, nullptr);
+        cx, cy, cw, ch, nullptr, nullptr, g_hInstance, nullptr);
 
     InitBackends();
     ShowWindow(g_hwnd, SW_SHOW);
@@ -237,7 +264,17 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
             MINMAXINFO* mmi = (MINMAXINFO*)lParam;
             mmi->ptMinTrackSize.x = kConfigDlgOuterW;
             mmi->ptMaxTrackSize.x = kConfigDlgOuterW;
-            mmi->ptMinTrackSize.y = kConfigDlgMinOuterH;
+            mmi->ptMinTrackSize.y = SettingsWindowMinHeight();
+        }
+        return 0;
+    case WM_EXITSIZEMOVE:
+        // Remember the height the user resized the settings window to.
+        if (g_Mode == MODE_CONFIG) {
+            RECT r{};
+            if (GetWindowRect(hWnd, &r) && r.bottom - r.top > 0) {
+                g_Config.settingsWindowH = r.bottom - r.top;
+                WriteIniInt("App", "settingsWindowH", g_Config.settingsWindowH);
+            }
         }
         return 0;
     case WM_SIZE:

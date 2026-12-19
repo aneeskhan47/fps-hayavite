@@ -110,12 +110,11 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
     RegisterClassEx(&wc);
 
     // ── Config window (fixed width; vertically resizable via WM_GETMINMAXINFO) ──
-    const int ch = 820;
-    int cx = (GetSystemMetrics(SM_CXSCREEN) - kConfigDlgOuterW) / 2;
-    int cy = (GetSystemMetrics(SM_CYSCREEN) - ch) / 2;
+    int cx, cy, cw, ch;
+    GetSettingsWindowRect(&cx, &cy, &cw, &ch);
     g_hwnd = CreateWindowEx(0, wc.lpszClassName, "FPS Overlay",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_THICKFRAME,
-        cx, cy, kConfigDlgOuterW, ch, nullptr, nullptr, hInst, nullptr);
+        cx, cy, cw, ch, nullptr, nullptr, hInst, nullptr);
     if (!g_hwnd) return 1;
 
     // ── Check admin privileges (app should always run as admin via manifest) ──

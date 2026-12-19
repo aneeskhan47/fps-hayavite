@@ -169,6 +169,9 @@ void LoadConfig(OverlayConfig& cfg)
     }
     cfg.showVRAM      = ReadIniInt("Display", "showVRAM", 1) != 0;
     cfg.showRAM       = ReadIniInt("Display", "showRAM", 1) != 0;
+    cfg.vramDisplay   = ReadIniInt("Display", "vramDisplay", MEM_SHOW_BOTH);
+    cfg.ramDisplay    = ReadIniInt("Display", "ramDisplay", MEM_SHOW_BOTH);
+    cfg.showBattery   = ReadIniInt("Display", "showBattery", 0) != 0;
     cfg.showProcessName = ReadIniInt("Display", "showProcessName", 1) != 0;
     cfg.showTime        = ReadIniInt("Display", "showTime", 0) != 0;
     cfg.timeFormat      = ReadIniInt("Display", "timeFormat", TIME_FORMAT_24H);
@@ -223,6 +226,7 @@ void LoadConfig(OverlayConfig& cfg)
     if (cfg.language[0] == '\0')
         snprintf(cfg.language, sizeof(cfg.language), "en-US");
     cfg.settingsTab = ReadIniInt("App", "settingsTab", SETTINGS_TAB_DISPLAY);
+    cfg.settingsWindowH = ReadIniInt("App", "settingsWindowH", 0);
     
     // Hotkeys
     cfg.toggleKey     = ReadIniInt("Hotkeys", "toggleKey", VK_INSERT);
@@ -248,6 +252,9 @@ void LoadConfig(OverlayConfig& cfg)
         cfg.timeFormat = TIME_FORMAT_24H;
     if (cfg.settingsTab < 0 || cfg.settingsTab >= SETTINGS_TAB_COUNT)
         cfg.settingsTab = SETTINGS_TAB_DISPLAY;
+    if (cfg.vramDisplay < MEM_SHOW_BOTH || cfg.vramDisplay > MEM_SHOW_GB) cfg.vramDisplay = MEM_SHOW_BOTH;
+    if (cfg.ramDisplay < MEM_SHOW_BOTH || cfg.ramDisplay > MEM_SHOW_GB) cfg.ramDisplay = MEM_SHOW_BOTH;
+    if (cfg.settingsWindowH < 0 || cfg.settingsWindowH > 20000) cfg.settingsWindowH = 0;
     if (cfg.lowsWindowSec < 5) cfg.lowsWindowSec = 5;
     if (cfg.lowsWindowSec > 120) cfg.lowsWindowSec = 120;
     if (cfg.resetStatsKey < 0 || cfg.resetStatsKey > 255) cfg.resetStatsKey = 0;
@@ -295,6 +302,9 @@ void SaveConfig(const OverlayConfig& cfg)
     WriteIniInt("Display", "showGPU", (cfg.showGpuUsage || cfg.showGpuTemp) ? 1 : 0);
     WriteIniInt("Display", "showVRAM", cfg.showVRAM ? 1 : 0);
     WriteIniInt("Display", "showRAM", cfg.showRAM ? 1 : 0);
+    WriteIniInt("Display", "vramDisplay", cfg.vramDisplay);
+    WriteIniInt("Display", "ramDisplay", cfg.ramDisplay);
+    WriteIniInt("Display", "showBattery", cfg.showBattery ? 1 : 0);
     WriteIniInt("Display", "showProcessName", cfg.showProcessName ? 1 : 0);
     WriteIniInt("Display", "showTime", cfg.showTime ? 1 : 0);
     WriteIniInt("Display", "timeFormat", cfg.timeFormat);
@@ -334,6 +344,7 @@ void SaveConfig(const OverlayConfig& cfg)
 
     WriteIniStr("App", "language", cfg.language);
     WriteIniInt("App", "settingsTab", cfg.settingsTab);
+    WriteIniInt("App", "settingsWindowH", cfg.settingsWindowH);
 
     if (pawnioRb != 0) {
         WriteIniInt("App", "PawnIORequiresReboot", 1);

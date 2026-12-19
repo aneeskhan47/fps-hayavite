@@ -67,3 +67,16 @@ void SparkPush(float* buf, int& n, int cap, float v)
         buf[cap - 1] = v;
     }
 }
+
+BatteryReading ParsePowerStatus(unsigned char acLineStatus, unsigned char batteryFlag,
+                                unsigned char lifePercent)
+{
+    // BatteryFlag: 1 high, 2 low, 4 critical, 8 charging, 128 no system battery, 255 unknown.
+    BatteryReading r;
+    if (batteryFlag == 255 || (batteryFlag & 128)) return r;
+    r.present = true;
+    r.percent = lifePercent <= 100 ? (int)lifePercent : -1;
+    r.pluggedIn = acLineStatus == 1;
+    r.charging = (batteryFlag & 8) != 0;
+    return r;
+}

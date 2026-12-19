@@ -18,6 +18,7 @@ char  g_targetProcessName[768] = "";
 float g_cpuUsage = 0.0f;
 float g_ramUsed  = 0.0f;
 float g_ramTotal = 1.0f;
+BatteryReading g_battery;
 fps::FrameStats g_frameStats;
 std::vector<float> g_frameTimes;
 
@@ -43,8 +44,17 @@ void StopFpsCapture()
     g_frameTimes.clear();
 }
 
+static void ReadBattery()
+{
+    SYSTEM_POWER_STATUS ps = {};
+    g_battery = GetSystemPowerStatus(&ps)
+        ? ParsePowerStatus(ps.ACLineStatus, ps.BatteryFlag, ps.BatteryLifePercent)
+        : BatteryReading{};
+}
+
 void InitLiveStats()
 {
+    ReadBattery();
     lastCpuTime = Clock::now();
     lastGpuTime = lastCpuTime;
     g_cpuUsage = 0;
@@ -103,6 +113,7 @@ void UpdateLiveStats()
             } else if (g_cpuTempAvailable) {
                 g_cpuTemp = QueryCpuTemperature();
             }
+            ReadBattery();
             lastCpuTime = now;
         }
 

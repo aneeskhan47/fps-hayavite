@@ -41,6 +41,10 @@ TEST_CASE(Config_SaveThenLoadRoundTrips)
     OverlayConfig a;
     a.showFPS = false;
     a.showFrameTime = true;
+    a.vramDisplay = MEM_SHOW_PERCENT;
+    a.ramDisplay = MEM_SHOW_GB;
+    a.showBattery = true;
+    a.settingsWindowH = 700;
     a.showLows = true;
     a.showFrameGraph = true;
     a.lowsWindowSec = 60;
@@ -73,6 +77,10 @@ TEST_CASE(Config_SaveThenLoadRoundTrips)
     LoadConfig(b);
     CHECK_EQ(b.showFPS, false);
     CHECK_EQ(b.showFrameTime, true);
+    CHECK_EQ(b.vramDisplay, MEM_SHOW_PERCENT);
+    CHECK_EQ(b.ramDisplay, MEM_SHOW_GB);
+    CHECK_EQ(b.showBattery, true);
+    CHECK_EQ(b.settingsWindowH, 700);
     CHECK_EQ(b.showLows, true);
     CHECK_EQ(b.showFrameGraph, true);
     CHECK_EQ(b.lowsWindowSec, 60);
@@ -153,6 +161,8 @@ TEST_CASE(Config_ClampsOutOfRangeValues)
     tmp.Set("App", "language", "");
     tmp.Set("GPU", "selectedGpu", "-3");
     tmp.Set("FPS", "lowsWindowSec", "1000");
+    tmp.Set("Display", "ramDisplay", "9");
+    tmp.Set("App", "settingsWindowH", "-5");
     tmp.Set("Hotkeys", "resetStatsKey", "999");
 
     OverlayConfig c;
@@ -167,6 +177,8 @@ TEST_CASE(Config_ClampsOutOfRangeValues)
     CHECK_STR(c.language, "en-US");
     CHECK_EQ(c.selectedGpu, 0);
     CHECK_EQ(c.lowsWindowSec, 120);
+    CHECK_EQ(c.ramDisplay, MEM_SHOW_BOTH);
+    CHECK_EQ(c.settingsWindowH, 0);
     CHECK_EQ(c.resetStatsKey, 0);
 }
 

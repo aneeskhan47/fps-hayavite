@@ -123,3 +123,29 @@ TEST_CASE(SparkPush_KeepsNewestValuesWhenFull)
     SparkPush(buf, zero, 0, 9.f);
     CHECK_EQ(zero, 0);
 }
+
+TEST_CASE(ParsePowerStatus_DesktopHasNoBattery)
+{
+    CHECK(!ParsePowerStatus(1, 128, 255).present);   // "no system battery"
+    CHECK(!ParsePowerStatus(255, 255, 255).present); // unknown status
+}
+
+TEST_CASE(ParsePowerStatus_LaptopStates)
+{
+    const BatteryReading onBattery = ParsePowerStatus(0, 1, 87);
+    CHECK(onBattery.present);
+    CHECK_EQ(onBattery.percent, 87);
+    CHECK(!onBattery.pluggedIn);
+    CHECK(!onBattery.charging);
+
+    const BatteryReading charging = ParsePowerStatus(1, 1 | 8, 42);
+    CHECK(charging.pluggedIn);
+    CHECK(charging.charging);
+    CHECK_EQ(charging.percent, 42);
+
+    const BatteryReading full = ParsePowerStatus(1, 1, 100);   // plugged in, not charging
+    CHECK(full.pluggedIn);
+    CHECK(!full.charging);
+
+    CHECK_EQ(ParsePowerStatus(0, 2, 255).percent, -1);         // percentage unknown
+}

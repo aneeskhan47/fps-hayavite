@@ -17,6 +17,7 @@
 // Settings window: fixed outer width (px), vertical resize minimum outer height
 static const int kConfigDlgOuterW = 680;
 static const int kConfigDlgMinOuterH = 560;
+static const int kConfigDlgDefaultOuterH = 820;
 static const float kSettingsSidebarW = 168.f;
 
 // PawnIO installer resource ID (embedded executable)

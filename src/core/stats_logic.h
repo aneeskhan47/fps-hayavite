@@ -36,3 +36,13 @@ bool FreqPathValid(const char* p, const std::vector<std::pair<std::string, std::
 
 // Appends v to a fixed-size history, dropping the oldest value when full.
 void SparkPush(float* buf, int& n, int cap, float v);
+
+// Battery state from GetSystemPowerStatus() fields (ACLineStatus, BatteryFlag, BatteryLifePercent).
+struct BatteryReading {
+    bool present   = false;  // the system has a battery
+    int  percent   = -1;     // 0..100, -1 = unknown
+    bool pluggedIn = false;  // on AC power
+    bool charging  = false;
+};
+BatteryReading ParsePowerStatus(unsigned char acLineStatus, unsigned char batteryFlag,
+                                unsigned char lifePercent);

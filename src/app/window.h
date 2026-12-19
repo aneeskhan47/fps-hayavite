@@ -25,6 +25,10 @@ void InitBackends();
 void SetClickThrough(bool enable);  // toggle click-through on the overlay window
 // Moves the overlay back to the top of the topmost band (see window.cpp).
 void BringOverlayToTop();
+// Settings window placement: the saved height (or 820 px) clamped to the primary work area,
+// centred in it.
+void GetSettingsWindowRect(int* x, int* y, int* w, int* h);
+int  SettingsWindowMinHeight();
 void SwitchToOverlay();
 void SwitchToConfig();
 

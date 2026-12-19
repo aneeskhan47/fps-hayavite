@@ -39,8 +39,9 @@ A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while
 - **GPU** — Usage, temperature, optional **power draw (W)**, and optional **fan speed (RPM)** (NVIDIA, AMD, Intel) read natively through **NVML**, **D3DKMT** and **PDH** (the same counters Task Manager uses), with **LibreHardwareMonitor** as fallback
 - **GPU core clock** — Optional **core frequency (MHz)** with a minimal sparkline; pick the native clock or an LHWM clock sensor for the **selected GPU**
 - **Multi-GPU** — Detect all GPUs (listed instantly from DXGI) and choose which one to monitor
-- **VRAM** — Memory usage (percent and used / total GB)
-- **RAM** — System memory usage (percent and used / total GB)
+- **VRAM** — Memory usage as percent and used / total GB, percent only, or GB only
+- **RAM** — System memory usage as percent and used / total GB, percent only, or GB only
+- **Battery** — Optional charge level and AC / charging state on laptops
 - **Three layouts** — **Vertical** stack, **horizontal** compact one-liner, or a **Steam-style** bar
 - **Temperature units** — Celsius or Fahrenheit
 - **Process label** — Shows which process is used for the FPS / game name line
