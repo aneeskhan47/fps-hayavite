@@ -79,9 +79,9 @@ text = text.replace(
 old_tray = '''void UpdateTrayTooltip()
 {
     if (g_updateAvailable) {
-        snprintf(g_nid.szTip, sizeof(g_nid.szTip), "FPS Overlay - Update available! (%s)", g_latestVersion);
+        snprintf(g_nid.szTip, sizeof(g_nid.szTip), "FPS Hayavite - Update available! (%s)", g_latestVersion);
     } else {
-        lstrcpy(g_nid.szTip, "FPS Overlay");
+        lstrcpy(g_nid.szTip, "FPS Hayavite");
     }
     Shell_NotifyIcon(NIM_MODIFY, &g_nid);
 }'''
@@ -89,24 +89,24 @@ new_tray = '''void UpdateTrayTooltip()
 {
     if (g_updateAvailable) {
         snprintf(g_nid.szTip, sizeof(g_nid.szTip), "%s",
-                 locale::TF("FPS Overlay - Update available! (%s)", g_latestVersion));
+                 locale::TF("FPS Hayavite - Update available! (%s)", g_latestVersion));
     } else {
-        lstrcpy(g_nid.szTip, locale::T("FPS Overlay"));
+        lstrcpy(g_nid.szTip, locale::T("FPS Hayavite"));
     }
     Shell_NotifyIcon(NIM_MODIFY, &g_nid);
 }'''
 text = text.replace(old_tray, new_tray, 1)
 
 # AddTrayIcon tip
-text = text.replace('lstrcpy(g_nid.szTip, "FPS Overlay");',
-                    'lstrcpy(g_nid.szTip, locale::T("FPS Overlay"));', 1)
+text = text.replace('lstrcpy(g_nid.szTip, "FPS Hayavite");',
+                    'lstrcpy(g_nid.szTip, locale::T("FPS Hayavite"));', 1)
 
 # --- Replace settings body with sidebar ---
 SETTINGS = r'''
             // ── Title ──
             const float headerY = ImGui::GetCursorPosY();
             ImGui::SetWindowFontScale(1.4f);
-            ImGui::TextColored(ImVec4(.35f,.78f,1,1), "%s", locale::T("FPS Overlay"));
+            ImGui::TextColored(ImVec4(.35f,.78f,1,1), "%s", locale::T("FPS Hayavite"));
             ImGui::SetWindowFontScale(1.0f);
             ImGui::SameLine(); ImGui::TextColored(ImVec4(.45f,.45f,.5f,1), " %s", APP_VERSION);
 
@@ -519,10 +519,10 @@ text = text.replace(
 
 # DirectX message
 text = text.replace(
-    'MessageBox(g_hwnd, "DirectX 11 initialisation failed.", "FPS Overlay", MB_OK | MB_ICONERROR);',
+    'MessageBox(g_hwnd, "DirectX 11 initialisation failed.", "FPS Hayavite", MB_OK | MB_ICONERROR);',
     'MessageBoxW(g_hwnd,\n'
     '            locale::ToWide(locale::DialogBody("directx_init_failed", "DirectX 11 initialisation failed.")).c_str(),\n'
-    '            locale::ToWide(locale::DialogTitle("directx_init_failed", "FPS Overlay")).c_str(),\n'
+    '            locale::ToWide(locale::DialogTitle("directx_init_failed", "FPS Hayavite")).c_str(),\n'
     '            MB_OK | MB_ICONERROR);',
 )
 

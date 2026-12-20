@@ -1,9 +1,9 @@
 {
   "meta": {
-    "file_purpose": "Primary English (en-US) locale catalog for FPS Overlay. Keys equal values; used as documentation mirror and optional runtime load.",
-    "file_purpose_en": "Primary English (en-US) locale catalog for FPS Overlay.",
-    "target_application": "FPS Overlay",
-    "application_version": "v1.8.0",
+    "file_purpose": "Primary English (en-US) locale catalog for FPS Hayavite. Keys equal values; used as documentation mirror and optional runtime load.",
+    "file_purpose_en": "Primary English (en-US) locale catalog for FPS Hayavite.",
+    "target_application": "FPS Hayavite",
+    "application_version": "v2.0.0",
     "source_language": "en-US",
     "target_language": "en-US",
     "target_language_display_name": "English",
@@ -16,7 +16,7 @@
   ],
   "translations": {
     "settings_window": {
-      "FPS Overlay": "FPS Overlay",
+      "FPS Hayavite": "FPS Hayavite",
       "View on GitHub": "View on GitHub",
       "Buy me a coffee": "Buy me a coffee",
       "Developed by aneeskhan47 & ": "Developed by aneeskhan47 & ",
@@ -130,7 +130,78 @@
       "Korean": "Korean",
       "Russian": "Russian",
       "Polish": "Polish",
-      "Turkish": "Turkish"
+      "Turkish": "Turkish",
+      "Colors": "Colors",
+      "Tray Icons": "Tray Icons",
+      "  Frame time (ms)": "  Frame time (ms)",
+      "Average time between frames over the last quarter second.": "Average time between frames over the last quarter second.",
+      "  1% / 0.1% low FPS": "  1% / 0.1% low FPS",
+      "FPS of the slowest 1% and 0.1% of frames (99th / 99.9th percentile frame time),\nthe same definition PresentMon uses. Low values compared to the average FPS mean stutter.": "FPS of the slowest 1% and 0.1% of frames (99th / 99.9th percentile frame time),\nthe same definition PresentMon uses. Low values compared to the average FPS mean stutter.",
+      "Last %d s": "Last %d s",
+      "How many seconds of frames the lows are computed over.\nA reset hotkey can be set on the Hotkeys page.": "How many seconds of frames the lows are computed over.\nA reset hotkey can be set on the Hotkeys page.",
+      "  Frame time graph": "  Frame time graph",
+      "Frame times of the last few seconds; spikes are stutters.": "Frame times of the last few seconds; spikes are stutters.",
+      "Percent and GB": "Percent and GB",
+      "Percent only": "Percent only",
+      "GB only (used / total)": "GB only (used / total)",
+      "  Battery": "  Battery",
+      "(no battery)": "(no battery)",
+      "Battery charge and whether the laptop is plugged in.": "Battery charge and whether the laptop is plugged in.",
+      "ALSO SHOW": "ALSO SHOW",
+      "Shown as GPU2, GPU3... below the selected GPU: usage, temperature and VRAM.": "Shown as GPU2, GPU3... below the selected GPU: usage, temperature and VRAM.",
+      "FONT": "FONT",
+      "Overlay font (the settings window keeps its own).": "Overlay font (the settings window keeps its own).",
+      "Default": "Default",
+      "No text effect": "No text effect",
+      "Shadow": "Shadow",
+      "Outline": "Outline",
+      "Dark edge around overlay text, readable over bright scenes even with no background.": "Dark edge around overlay text, readable over bright scenes even with no background.",
+      "COLORS": "COLORS",
+      "Normal values": "Normal values",
+      "Good FPS": "Good FPS",
+      "Warning": "Warning",
+      "Critical": "Critical",
+      "Power (W)": "Power (W)",
+      "Fan (RPM)": "Fan (RPM)",
+      "Graphs": "Graphs",
+      "Time": "Time",
+      "Process name": "Process name",
+      "FPS label": "FPS label",
+      "CPU label": "CPU label",
+      "GPU label": "GPU label",
+      "FPS / CPU / GPU label colors are used by the Steam-like bar.": "FPS / CPU / GPU label colors are used by the Steam-like bar.",
+      "THRESHOLDS": "THRESHOLDS",
+      "FPS: critical below the first value, warning below the second": "FPS: critical below the first value, warning below the second",
+      "Usage % (CPU, GPU, RAM, VRAM)": "Usage % (CPU, GPU, RAM, VRAM)",
+      "CPU temperature (°C)": "CPU temperature (°C)",
+      "GPU temperature (°C)": "GPU temperature (°C)",
+      "Reset colors and thresholds": "Reset colors and thresholds",
+      "TRAY ICONS": "TRAY ICONS",
+      "  Show live stats in the system tray": "  Show live stats in the system tray",
+      "The values are drawn as numbers in the notification area, so you can see them at a glance without the overlay.": "The values are drawn as numbers in the notification area, so you can see them at a glance without the overlay.",
+      "One icon (hover to see all stats)": "One icon (hover to see all stats)",
+      "One icon per stat": "One icon per stat",
+      "(pick a stat below)": "(pick a stat below)",
+      "Number shown on the icon; the tooltip lists every stat ticked below.": "Number shown on the icon; the tooltip lists every stat ticked below.",
+      "STATS": "STATS",
+      "(set on Frequency page)": "(set on Frequency page)",
+      "Numbers turn to your warning / critical colors (Colors page).": "Numbers turn to your warning / critical colors (Colors page).",
+      "OPTIONS": "OPTIONS",
+      "  Dark background behind the number": "  Dark background behind the number",
+      "Off: the number gets a thin dark outline instead, for a cleaner look on dark taskbars.": "Off: the number gets a thin dark outline instead, for a cleaner look on dark taskbars.",
+      "  Start with the overlay hidden (tray icons only)": "  Start with the overlay hidden (tray icons only)",
+      "Show it again from the tray menu or with the toggle hotkey.": "Show it again from the tray menu or with the toggle hotkey.",
+      "Windows may put new icons in the hidden icons area (^). Drag them onto the taskbar, or turn them on in Settings > Personalization > Taskbar > Other system tray icons.": "Windows may put new icons in the hidden icons area (^). Drag them onto the taskbar, or turn them on in Settings > Personalization > Taskbar > Other system tray icons.",
+      "Reset lows:": "Reset lows:",
+      "Reset lows clears the 1% / 0.1% low history (e.g. after a loading screen).": "Reset lows clears the 1% / 0.1% low history (e.g. after a loading screen).",
+      "Clear": "Clear",
+      "(not set)": "(not set)",
+      "Warning < %d": "Warning < %d",
+      "Warning > %d%%": "Warning > %d%%",
+      "Warning > %d°": "Warning > %d°",
+      "Critical < %d": "Critical < %d",
+      "Critical > %d%%": "Critical > %d%%",
+      "Critical > %d°": "Critical > %d°"
     },
     "overlay_display": {
       "FPS": "FPS",
@@ -171,7 +242,18 @@
       "Drag to move | Right-click for menu": "Drag to move | Right-click for menu",
       "AM": "AM",
       "PM": "PM",
-      "Arabic": "Arabic"
+      "Arabic": "Arabic",
+      "BAT": "BAT",
+      "BAT %d%%": "BAT %d%%",
+      "BAT  %d%%": "BAT  %d%%",
+      "charging": "charging",
+      "AC": "AC",
+      "VRAM %.1f/%.0fG": "VRAM %.1f/%.0fG",
+      "RAM %.1f/%.0fG": "RAM %.1f/%.0fG",
+      "VRAM": "VRAM",
+      "RAM": "RAM",
+      "RAM ": "RAM ",
+      "RAM %.0f%%": "RAM %.0f%%"
     },
     "context_menu": {
       "Hide Overlay": "Hide Overlay",
@@ -183,92 +265,105 @@
       "Arabic": "Arabic"
     },
     "tray": {
-      "FPS Overlay": "FPS Overlay",
-      "FPS Overlay - Update available! (%s)": "FPS Overlay - Update available! (%s)",
-      "Arabic": "Arabic"
+      "FPS Hayavite": "FPS Hayavite",
+      "FPS Hayavite - Update available! (%s)": "FPS Hayavite - Update available! (%s)",
+      "Arabic": "Arabic",
+      "CPU usage": "CPU usage",
+      "CPU temperature": "CPU temperature",
+      "CPU power": "CPU power",
+      "CPU clock": "CPU clock",
+      "CPU fan": "CPU fan",
+      "GPU usage": "GPU usage",
+      "GPU temperature": "GPU temperature",
+      "GPU power": "GPU power",
+      "GPU clock": "GPU clock",
+      "GPU fan": "GPU fan",
+      "VRAM usage": "VRAM usage",
+      "RAM usage": "RAM usage",
+      "Battery": "Battery"
     },
     "application_identity": {
       "Anees": "Anees",
-      "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - Lightweight Performance Monitor",
-      "FPSOverlay": "FPSOverlay",
+      "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - Lightweight Performance Monitor",
+      "FPSHayavite": "FPSHayavite",
       "Copyright (c) 2026 Anees. MIT License.": "Copyright (c) 2026 Anees. MIT License.",
-      "overlay.exe": "overlay.exe",
-      "FPS Overlay": "FPS Overlay",
+      "FPSHayavite.exe": "FPSHayavite.exe",
+      "FPS Hayavite": "FPS Hayavite",
       "Arabic": "Arabic"
     },
     "dialogs": [
       {
         "id": "welcome",
         "context": "ShowWelcomeMessage(), src/main.cpp:452-474",
-        "title_en": "FPS Overlay",
-        "body_en": "Welcome to FPS Overlay!\n\nFor the best experience, it is recommended to disable other FPS overlays:\n\n  - Steam Overlay (Steam > Settings > In-Game)\n  - Xbox Game Bar (Windows Settings > Gaming)\n  - NVIDIA GeForce Experience Overlay/NVIDIA ShadowPlay/NVIDIA App\n  - AMD Radeon Software Overlay\n  - Discord Overlay\n\nThis prevents conflicts and ensures accurate FPS readings.\n\nEnjoy!"
+        "title_en": "FPS Hayavite",
+        "body_en": "Welcome to FPS Hayavite!\n\nFor the best experience, it is recommended to disable other FPS overlays:\n\n  - Steam Overlay (Steam > Settings > In-Game)\n  - Xbox Game Bar (Windows Settings > Gaming)\n  - NVIDIA GeForce Experience Overlay/NVIDIA ShadowPlay/NVIDIA App\n  - AMD Radeon Software Overlay\n  - Discord Overlay\n\nThis prevents conflicts and ensures accurate FPS readings.\n\nEnjoy!"
       },
       {
         "id": "directx_init_failed",
         "context": "WinMain(), src/main.cpp:2926",
-        "title_en": "FPS Overlay",
+        "title_en": "FPS Hayavite",
         "body_en": "DirectX 11 initialisation failed."
       },
       {
         "id": "pawnio_required",
         "context": "EnforcePawnIOOrExit(), src/main.cpp:1826-1838",
-        "title_en": "FPS Overlay — PawnIO required",
-        "body_en": "The PawnIO driver is required for FPS Overlay.\n\nLibreHardwareMonitor uses it for CPU and GPU temperatures. The app cannot continue without it.\n\nClick OK to install PawnIO.\nClick Cancel to exit."
+        "title_en": "FPS Hayavite — PawnIO required",
+        "body_en": "The PawnIO driver is required for FPS Hayavite.\n\nLibreHardwareMonitor uses it for CPU and GPU temperatures. The app cannot continue without it.\n\nClick OK to install PawnIO.\nClick Cancel to exit."
       },
       {
         "id": "pawnio_install_failed",
         "context": "EnforcePawnIOOrExit(), src/main.cpp:1839-1845",
-        "title_en": "FPS Overlay",
+        "title_en": "FPS Hayavite",
         "body_en": "PawnIO setup did not finish successfully. The installer exited with an error (for example, an existing PawnIO build must be removed first).\n\nUninstall PawnIO from Windows Settings → Apps → Installed apps, then click OK again here."
       },
       {
         "id": "pawnio_save_restart_failed_install",
         "context": "EnforcePawnIOOrExit(), src/main.cpp:1847-1855",
-        "title_en": "FPS Overlay",
-        "body_en": "FPS Overlay could not save the restart requirement (config.ini or fpsoverlay-pawnio-reboot.state next to overlay.exe). Check the folder is writable, then try installing PawnIO again."
+        "title_en": "FPS Hayavite",
+        "body_en": "FPS Hayavite could not save the restart requirement (config.ini or fpsoverlay-pawnio-reboot.state next to FPSHayavite.exe). Check the folder is writable, then try installing PawnIO again."
       },
       {
         "id": "pawnio_outdated",
         "context": "EnforcePawnIOOrExit(), src/main.cpp:1859-1868",
-        "title_en": "FPS Overlay — PawnIO update required",
-        "body_en": "Your PawnIO driver is older than the version bundled with FPS Overlay.\n\nAn outdated PawnIO can break LibreHardwareMonitor (missing or wrong temperatures). You must update to continue.\n\nClick OK to update now (replaces the existing install).\nClick Cancel to exit."
+        "title_en": "FPS Hayavite — PawnIO update required",
+        "body_en": "Your PawnIO driver is older than the version bundled with FPS Hayavite.\n\nAn outdated PawnIO can break LibreHardwareMonitor (missing or wrong temperatures). You must update to continue.\n\nClick OK to update now (replaces the existing install).\nClick Cancel to exit."
       },
       {
         "id": "pawnio_update_failed",
         "context": "EnforcePawnIOOrExit(), src/main.cpp:1871-1877",
-        "title_en": "FPS Overlay",
+        "title_en": "FPS Hayavite",
         "body_en": "PawnIO update did not finish successfully. The installer exited with an error (for example, the old version must be removed before installing again).\n\nUninstall PawnIO from Windows Settings → Apps → Installed apps, then click OK again here."
       },
       {
         "id": "pawnio_save_restart_failed_update",
         "context": "EnforcePawnIOOrExit(), src/main.cpp:1879-1887",
-        "title_en": "FPS Overlay",
-        "body_en": "FPS Overlay could not save the restart requirement (config.ini or fpsoverlay-pawnio-reboot.state next to overlay.exe). Check the folder is writable, then try updating PawnIO again."
+        "title_en": "FPS Hayavite",
+        "body_en": "FPS Hayavite could not save the restart requirement (config.ini or fpsoverlay-pawnio-reboot.state next to FPSHayavite.exe). Check the folder is writable, then try updating PawnIO again."
       },
       {
         "id": "restart_required",
         "context": "ForceShowPawnIORestartRequiredDialogThenExit(), src/main.cpp:1668-1697",
         "note": "The body is built in code as: situation_lead + \"\\n\\n\" + body_template. The situation_lead strings are listed below as separate entries (restart_marker_invalid, cannot_verify_boot, must_restart_windows, pawnio_installed_success). The Yes/No choices map to the Windows MessageBox IDYES/IDNO buttons.",
-        "title_en": "FPS Overlay — Restart required",
-        "body_en": "Important: save your work in other apps before restarting. Unsaved data may be lost.\n\nA full system restart is required before FPS Overlay can run.\n\nYes — restart this PC now (FPS Overlay will close first)\nNo — restart later (FPS Overlay will close; use Start → Power → Restart when ready)\n\n"
+        "title_en": "FPS Hayavite — Restart required",
+        "body_en": "Important: save your work in other apps before restarting. Unsaved data may be lost.\n\nA full system restart is required before FPS Hayavite can run.\n\nYes — restart this PC now (FPS Hayavite will close first)\nNo — restart later (FPS Hayavite will close; use Start → Power → Restart when ready)\n\n"
       },
       {
         "id": "restart_marker_invalid",
         "context": "CheckPawnIORebootGateOrExit(), src/main.cpp:1722-1731 (situation lead)",
         "title_en": "",
-        "body_en": "FPS Overlay is waiting for a system restart after PawnIO was installed or updated, but the restart marker in config.ini is missing or invalid.\n\nIf this persists after restarting Windows, delete PawnIORequiresReboot and PawnIOInstallUtcHex under [App] in config.ini and delete fpsoverlay-pawnio-reboot.state next to overlay.exe."
+        "body_en": "FPS Hayavite is waiting for a system restart after PawnIO was installed or updated, but the restart marker in config.ini is missing or invalid.\n\nIf this persists after restarting Windows, delete PawnIORequiresReboot and PawnIOInstallUtcHex under [App] in config.ini and delete fpsoverlay-pawnio-reboot.state next to FPSHayavite.exe."
       },
       {
         "id": "cannot_verify_boot",
         "context": "CheckPawnIORebootGateOrExit(), src/main.cpp:1747-1752 (situation lead)",
         "title_en": "",
-        "body_en": "FPS Overlay cannot verify that this PC has restarted since PawnIO was installed or updated (Windows could not report the last boot time). A full restart is still required."
+        "body_en": "FPS Hayavite cannot verify that this PC has restarted since PawnIO was installed or updated (Windows could not report the last boot time). A full restart is still required."
       },
       {
         "id": "must_restart_windows",
         "context": "CheckPawnIORebootGateOrExit(), src/main.cpp:1754-1757 (situation lead)",
         "title_en": "",
-        "body_en": "You must restart Windows before using FPS Overlay.\n\nPawnIO was installed or updated earlier, and this session has not completed a full system restart yet."
+        "body_en": "You must restart Windows before using FPS Hayavite.\n\nPawnIO was installed or updated earlier, and this session has not completed a full system restart yet."
       },
       {
         "id": "pawnio_installed_success",
@@ -279,8 +374,8 @@
       {
         "id": "restart_failed",
         "context": "ForceShowPawnIORestartRequiredDialogThenExit(), src/main.cpp:1690-1694",
-        "title_en": "FPS Overlay",
-        "body_en": "Could not start an automatic restart. Please restart your PC manually (Start → Power → Restart), then start FPS Overlay again."
+        "title_en": "FPS Hayavite",
+        "body_en": "Could not start an automatic restart. Please restart your PC manually (Start → Power → Restart), then start FPS Hayavite again."
       }
     ]
   }

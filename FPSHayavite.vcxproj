@@ -14,7 +14,7 @@
   <PropertyGroup Label="Globals">
     <VCProjectVersion>17.0</VCProjectVersion>
     <ProjectGuid>{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}</ProjectGuid>
-    <RootNamespace>FPSOverlay</RootNamespace>
+    <RootNamespace>FPSHayavite</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   
@@ -44,13 +44,13 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <OutDir>$(ProjectDir)build\overlay\</OutDir>
     <IntDir>$(ProjectDir)build\obj\Debug\</IntDir>
-    <TargetName>overlay</TargetName>
+    <TargetName>FPSHayavite</TargetName>
   </PropertyGroup>
   
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <OutDir>$(ProjectDir)build\overlay\</OutDir>
     <IntDir>$(ProjectDir)build\obj\Release\</IntDir>
-    <TargetName>overlay</TargetName>
+    <TargetName>FPSHayavite</TargetName>
   </PropertyGroup>
   
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -58,10 +58,10 @@
       <WarningLevel>Level3</WarningLevel>
       <Optimization>Disabled</Optimization>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;_WINDOWS;RTL_SCRIPT_ENABLE_FARSI;RTL_SCRIPT_ENABLE_HEBREW;RTL_SCRIPT_RAII_ENABLE_FARSI;RTL_SCRIPT_RAII_ENABLE_HEBREW;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_DEBUG;_WINDOWS;RTL_SCRIPT_ENABLE_FARSI;RTL_SCRIPT_ENABLE_HEBREW;RTL_SCRIPT_RAII_ENABLE_FARSI;RTL_SCRIPT_RAII_ENABLE_HEBREW;CTL_APIEXPORT=;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)libs\RTLScript;$(ProjectDir)libs\imgui;$(ProjectDir)libs\imgui\backends;$(ProjectDir)libs\lhwm;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)libs\RTLScript;$(ProjectDir)libs\imgui;$(ProjectDir)libs\imgui\backends;$(ProjectDir)libs\lhwm;$(ProjectDir)libs\PresentMon;$(ProjectDir)libs\adlx\include;$(ProjectDir)libs\igcl\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
@@ -80,10 +80,10 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>NDEBUG;_WINDOWS;RTL_SCRIPT_ENABLE_FARSI;RTL_SCRIPT_ENABLE_HEBREW;RTL_SCRIPT_RAII_ENABLE_FARSI;RTL_SCRIPT_RAII_ENABLE_HEBREW;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>NDEBUG;_WINDOWS;RTL_SCRIPT_ENABLE_FARSI;RTL_SCRIPT_ENABLE_HEBREW;RTL_SCRIPT_RAII_ENABLE_FARSI;RTL_SCRIPT_RAII_ENABLE_HEBREW;CTL_APIEXPORT=;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)libs\RTLScript;$(ProjectDir)libs\imgui;$(ProjectDir)libs\imgui\backends;$(ProjectDir)libs\lhwm;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)libs\RTLScript;$(ProjectDir)libs\imgui;$(ProjectDir)libs\imgui\backends;$(ProjectDir)libs\lhwm;$(ProjectDir)libs\PresentMon;$(ProjectDir)libs\adlx\include;$(ProjectDir)libs\igcl\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
@@ -99,8 +99,35 @@
   
   <ItemGroup>
     <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\app\app_state.cpp" />
+    <ClCompile Include="src\app\pawnio.cpp" />
+    <ClCompile Include="src\app\update_checker.cpp" />
+    <ClCompile Include="src\app\window.cpp" />
+    <ClCompile Include="src\config\config.cpp" />
+    <ClCompile Include="src\core\format.cpp" />
+    <ClCompile Include="src\core\tray_format.cpp" />
+    <ClCompile Include="src\app\tray_stats.cpp" />
+    <ClCompile Include="src\core\sensor_names.cpp" />
+    <ClCompile Include="src\core\stats_logic.cpp" />
+    <ClCompile Include="src\core\version_util.cpp" />
+    <ClCompile Include="src\stats\cpu_usage.cpp" />
+    <ClCompile Include="src\stats\lhwm_scan.cpp" />
+    <ClCompile Include="src\stats\live_stats.cpp" />
+    <ClCompile Include="src\stats\sensors.cpp" />
+    <ClCompile Include="src\stats\system_info.cpp" />
+    <ClCompile Include="src\stats\wmi_temp.cpp" />
+    <ClCompile Include="src\ui\overlay_window.cpp" />
+    <ClCompile Include="src\ui\settings_window.cpp" />
+    <ClCompile Include="src\ui\theme.cpp" />
+    <ClCompile Include="src\ui\widgets.cpp" />
+    <ClCompile Include="src\fps\frame_window.cpp" />
     <ClCompile Include="src\locale\locale.cpp" />
     <ClCompile Include="src\locale\rtl_shape.cpp" />
+    <ClCompile Include="src\gpu\gpu_native.cpp" />
+    <ClCompile Include="src\gpu\gpu_vendor.cpp" />
+    <ClCompile Include="src\gpu\gpu_adlx.cpp" />
+    <ClCompile Include="src\gpu\gpu_igcl.cpp" />
+    <ClCompile Include="libs\igcl\Source\cApiWrapper.cpp" />
     <ClCompile Include="libs\RTLScript\RTLScript\RTLScript.cpp" />
     <ClCompile Include="libs\RTLScript\RTLScript\RTLScript-RAII.cpp" />
     <ClCompile Include="libs\imgui\imgui.cpp" />
@@ -109,9 +136,54 @@
     <ClCompile Include="libs\imgui\imgui_widgets.cpp" />
     <ClCompile Include="libs\imgui\backends\imgui_impl_dx11.cpp" />
     <ClCompile Include="libs\imgui\backends\imgui_impl_win32.cpp" />
+    <ClCompile Include="src\fps\fps_tracker.cpp">
+      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="libs\PresentMon\PresentData\Debug.cpp">
+      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="libs\PresentMon\PresentData\GpuTrace.cpp">
+      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="libs\PresentMon\PresentData\PresentMonTraceConsumer.cpp">
+      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="libs\PresentMon\PresentData\PresentMonTraceSession.cpp">
+      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="libs\PresentMon\PresentData\TraceConsumer.cpp">
+      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="libs\PresentMon\IntelPresentMon\CommonUtilities\Hash.cpp" />
   </ItemGroup>
   
   <ItemGroup>
+    <ClInclude Include="src\app\app.h" />
+    <ClInclude Include="src\app\pawnio.h" />
+    <ClInclude Include="src\app\update_checker.h" />
+    <ClInclude Include="src\app\window.h" />
+    <ClInclude Include="src\config\config.h" />
+    <ClInclude Include="src\core\format.h" />
+    <ClInclude Include="src\core\tray_format.h" />
+    <ClInclude Include="src\app\tray_stats.h" />
+    <ClInclude Include="src\core\sensor_names.h" />
+    <ClInclude Include="src\core\stats_logic.h" />
+    <ClInclude Include="src\core\version_util.h" />
+    <ClInclude Include="src\fps\fps_tracker.h" />
+    <ClInclude Include="src\fps\frame_window.h" />
+    <ClInclude Include="src\gpu\gpu_native.h" />
+    <ClInclude Include="src\gpu\gpu_vendor.h" />
+    <ClInclude Include="src\stats\cpu_usage.h" />
+    <ClInclude Include="src\stats\gpu_info.h" />
+    <ClInclude Include="src\stats\lhwm_scan.h" />
+    <ClInclude Include="src\stats\live_stats.h" />
+    <ClInclude Include="src\stats\sensors.h" />
+    <ClInclude Include="src\stats\system_info.h" />
+    <ClInclude Include="src\stats\wmi_temp.h" />
+    <ClInclude Include="src\ui\overlay_window.h" />
+    <ClInclude Include="src\ui\settings_window.h" />
+    <ClInclude Include="src\ui\theme.h" />
+    <ClInclude Include="src\ui\widgets.h" />
     <ClInclude Include="src\locale\locale.h" />
     <ClInclude Include="src\locale\rtl_shape.h" />
     <ClInclude Include="libs\imgui\imgui.h" />

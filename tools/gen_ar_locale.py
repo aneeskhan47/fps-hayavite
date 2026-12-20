@@ -5,7 +5,7 @@ from pathlib import Path
 
 AR = {
     # settings_window
-    "FPS Overlay": "FPS Overlay",
+    "FPS Hayavite": "FPS Hayavite",
     "View on GitHub": "عرض على GitHub",
     "Buy me a coffee": "ادعمني بقهوة",
     "Developed by aneeskhan47 & ": "طوّره aneeskhan47 و",
@@ -147,19 +147,19 @@ AR = {
     "Settings": "الإعدادات",
     "Exit": "خروج",
     "Download Update (%s)": "تنزيل التحديث (%s)",
-    "FPS Overlay - Update available! (%s)": "FPS Overlay - يتوفر تحديث! (%s)",
+    "FPS Hayavite - Update available! (%s)": "FPS Hayavite - يتوفر تحديث! (%s)",
     "Anees": "Anees",
-    "FPS Overlay - Lightweight Performance Monitor": "FPS Overlay - مراقب أداء خفيف",
-    "FPSOverlay": "FPSOverlay",
+    "FPS Hayavite - Lightweight Performance Monitor": "FPS Hayavite - مراقب أداء خفيف",
+    "FPSHayavite": "FPSHayavite",
     "Copyright (c) 2026 Anees. MIT License.": "حقوق النشر (c) 2026 Anees. رخصة MIT.",
-    "overlay.exe": "overlay.exe",
+    "FPSHayavite.exe": "FPSHayavite.exe",
 }
 
 DIALOGS_AR = {
     "welcome": {
-        "title": "FPS Overlay",
+        "title": "FPS Hayavite",
         "body": (
-            "مرحباً بك في FPS Overlay!\n\n"
+            "مرحباً بك في FPS Hayavite!\n\n"
             "لأفضل تجربة، يُفضَّل تعطيل طبقات FPS الأخرى:\n\n"
             "  - طبقة Steam (Steam > الإعدادات > داخل اللعبة)\n"
             "  - شريط ألعاب Xbox (إعدادات Windows > الألعاب)\n"
@@ -171,13 +171,13 @@ DIALOGS_AR = {
         ),
     },
     "directx_init_failed": {
-        "title": "FPS Overlay",
+        "title": "FPS Hayavite",
         "body": "فشل تهيئة DirectX 11.",
     },
     "pawnio_required": {
-        "title": "FPS Overlay — مطلوب PawnIO",
+        "title": "FPS Hayavite — مطلوب PawnIO",
         "body": (
-            "برنامج تشغيل PawnIO مطلوب لـ FPS Overlay.\n\n"
+            "برنامج تشغيل PawnIO مطلوب لـ FPS Hayavite.\n\n"
             "يستخدمه LibreHardwareMonitor لقراءة حرارة المعالج والبطاقة الرسومية. "
             "لا يمكن متابعة التشغيل بدونه.\n\n"
             "انقر موافق لتثبيت PawnIO.\n"
@@ -185,7 +185,7 @@ DIALOGS_AR = {
         ),
     },
     "pawnio_install_failed": {
-        "title": "FPS Overlay",
+        "title": "FPS Hayavite",
         "body": (
             "لم يكتمل تثبيت PawnIO بنجاح. أُغلق المُثبِّت بخطأ "
             "(مثلاً يجب إزالة إصدار PawnIO موجود أولاً).\n\n"
@@ -193,23 +193,23 @@ DIALOGS_AR = {
         ),
     },
     "pawnio_save_restart_failed_install": {
-        "title": "FPS Overlay",
+        "title": "FPS Hayavite",
         "body": (
-            "تعذّر على FPS Overlay حفظ متطلب إعادة التشغيل (config.ini أو "
-            "fpsoverlay-pawnio-reboot.state بجانب overlay.exe). تأكد أن المجلد قابل للكتابة، ثم أعد تثبيت PawnIO."
+            "تعذّر على FPS Hayavite حفظ متطلب إعادة التشغيل (config.ini أو "
+            "fpsoverlay-pawnio-reboot.state بجانب FPSHayavite.exe). تأكد أن المجلد قابل للكتابة، ثم أعد تثبيت PawnIO."
         ),
     },
     "pawnio_outdated": {
-        "title": "FPS Overlay — يلزم تحديث PawnIO",
+        "title": "FPS Hayavite — يلزم تحديث PawnIO",
         "body": (
-            "إصدار برنامج تشغيل PawnIO لديك أقدم من الإصدار المرفق مع FPS Overlay.\n\n"
+            "إصدار برنامج تشغيل PawnIO لديك أقدم من الإصدار المرفق مع FPS Hayavite.\n\n"
             "قد يعطل الإصدار القديم LibreHardwareMonitor (حرارة ناقصة أو خاطئة). يجب التحديث للمتابعة.\n\n"
             "انقر موافق للتحديث الآن (يستبدل التثبيت الحالي).\n"
             "انقر إلغاء للخروج."
         ),
     },
     "pawnio_update_failed": {
-        "title": "FPS Overlay",
+        "title": "FPS Hayavite",
         "body": (
             "لم يكتمل تحديث PawnIO بنجاح. أُغلق المُثبِّت بخطأ "
             "(مثلاً يجب إزالة الإصدار القديم قبل التثبيت مجدداً).\n\n"
@@ -217,41 +217,41 @@ DIALOGS_AR = {
         ),
     },
     "pawnio_save_restart_failed_update": {
-        "title": "FPS Overlay",
+        "title": "FPS Hayavite",
         "body": (
-            "تعذّر على FPS Overlay حفظ متطلب إعادة التشغيل (config.ini أو "
-            "fpsoverlay-pawnio-reboot.state بجانب overlay.exe). تأكد أن المجلد قابل للكتابة، ثم أعد تحديث PawnIO."
+            "تعذّر على FPS Hayavite حفظ متطلب إعادة التشغيل (config.ini أو "
+            "fpsoverlay-pawnio-reboot.state بجانب FPSHayavite.exe). تأكد أن المجلد قابل للكتابة، ثم أعد تحديث PawnIO."
         ),
     },
     "restart_required": {
-        "title": "FPS Overlay — يلزم إعادة التشغيل",
+        "title": "FPS Hayavite — يلزم إعادة التشغيل",
         "body": (
             "مهم: احفظ عملك في التطبيقات الأخرى قبل إعادة التشغيل. قد تُفقد البيانات غير المحفوظة.\n\n"
-            "يلزم إعادة تشغيل النظام بالكامل قبل تشغيل FPS Overlay.\n\n"
-            "نعم — أعد تشغيل هذا الجهاز الآن (يُغلق FPS Overlay أولاً)\n"
-            "لا — أعد التشغيل لاحقاً (يُغلق FPS Overlay؛ استخدم ابدأ ← الطاقة ← إعادة التشغيل عند الجاهزية)\n\n"
+            "يلزم إعادة تشغيل النظام بالكامل قبل تشغيل FPS Hayavite.\n\n"
+            "نعم — أعد تشغيل هذا الجهاز الآن (يُغلق FPS Hayavite أولاً)\n"
+            "لا — أعد التشغيل لاحقاً (يُغلق FPS Hayavite؛ استخدم ابدأ ← الطاقة ← إعادة التشغيل عند الجاهزية)\n\n"
         ),
     },
     "restart_marker_invalid": {
         "title": "",
         "body": (
-            "ينتظر FPS Overlay إعادة تشغيل النظام بعد تثبيت أو تحديث PawnIO، "
+            "ينتظر FPS Hayavite إعادة تشغيل النظام بعد تثبيت أو تحديث PawnIO، "
             "لكن علامة إعادة التشغيل في config.ini مفقودة أو غير صالحة.\n\n"
             "إذا استمر الأمر بعد إعادة تشغيل Windows، احذف PawnIORequiresReboot و "
-            "PawnIOInstallUtcHex تحت [App] في config.ini واحذف fpsoverlay-pawnio-reboot.state بجانب overlay.exe."
+            "PawnIOInstallUtcHex تحت [App] في config.ini واحذف fpsoverlay-pawnio-reboot.state بجانب FPSHayavite.exe."
         ),
     },
     "cannot_verify_boot": {
         "title": "",
         "body": (
-            "تعذّر على FPS Overlay التحقق من أن هذا الجهاز أُعيد تشغيله منذ تثبيت أو تحديث PawnIO "
+            "تعذّر على FPS Hayavite التحقق من أن هذا الجهاز أُعيد تشغيله منذ تثبيت أو تحديث PawnIO "
             "(تعذّر على Windows الإبلاغ عن وقت آخر إقلاع). ما زالت إعادة التشغيل الكاملة مطلوبة."
         ),
     },
     "must_restart_windows": {
         "title": "",
         "body": (
-            "يجب إعادة تشغيل Windows قبل استخدام FPS Overlay.\n\n"
+            "يجب إعادة تشغيل Windows قبل استخدام FPS Hayavite.\n\n"
             "ثُبّت أو حُدّث PawnIO سابقاً، ولم تكتمل إعادة تشغيل كاملة في هذه الجلسة بعد."
         ),
     },
@@ -260,10 +260,10 @@ DIALOGS_AR = {
         "body": "ثُبّت أو حُدّث PawnIO بنجاح.",
     },
     "restart_failed": {
-        "title": "FPS Overlay",
+        "title": "FPS Hayavite",
         "body": (
             "تعذّر بدء إعادة تشغيل تلقائية. أعد تشغيل جهازك يدوياً "
-            "(ابدأ ← الطاقة ← إعادة التشغيل)، ثم شغّل FPS Overlay مجدداً."
+            "(ابدأ ← الطاقة ← إعادة التشغيل)، ثم شغّل FPS Hayavite مجدداً."
         ),
     },
 }
@@ -273,10 +273,10 @@ def main():
     en = json.loads(Path("locales/en-US.json").read_text(encoding="utf-8"))
     out = {
         "meta": {
-            "file_purpose": "تعريب FPS Overlay بالعربية الفصحى العامة (MSA).",
-            "file_purpose_en": "General Modern Standard Arabic (fusha) localization for FPS Overlay.",
-            "target_application": "FPS Overlay",
-            "application_version": "v1.8.0",
+            "file_purpose": "تعريب FPS Hayavite بالعربية الفصحى العامة (MSA).",
+            "file_purpose_en": "General Modern Standard Arabic (fusha) localization for FPS Hayavite.",
+            "target_application": "FPS Hayavite",
+            "application_version": "v2.0.0",
             "source_language": "en-US",
             "target_language": "ar",
             "target_language_display_name": "العربية",

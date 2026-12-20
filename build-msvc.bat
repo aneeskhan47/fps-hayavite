@@ -1,5 +1,5 @@
 @echo off
-REM FPS Overlay MSVC Build Script
+REM FPS Hayavite MSVC Build Script
 REM Builds the project using Visual Studio Build Tools
 
 setlocal
@@ -26,13 +26,13 @@ echo Setting up Visual Studio environment...
 call "%VCVARS%"
 
 echo.
-echo Building FPS Overlay (Release x64)...
+echo Building FPS Hayavite (Release x64)...
 echo.
 
 if not exist "build\overlay" mkdir "build\overlay"
 
 REM Build using MSBuild
-msbuild FPSOverlay.vcxproj /p:Configuration=Release /p:Platform=x64 /m /verbosity:minimal
+msbuild FPSHayavite.vcxproj /p:Configuration=Release /p:Platform=x64 /m /verbosity:minimal
 
 if %ERRORLEVEL% NEQ 0 (
     echo.
@@ -72,11 +72,11 @@ if exist "build\obj" (
 echo.
 echo ========================================
 echo   Build complete!
-echo   Output: build\overlay\overlay.exe
+echo   Output: build\overlay\FPSHayavite.exe
 echo ========================================
 echo.
 echo Required files in build\overlay:
-echo   - overlay.exe
+echo   - FPSHayavite.exe
 echo   - lhwm-wrapper.dll (for LHWM support)
 echo   - LibreHardwareMonitorLib.dll (for LHWM support)
 echo.
