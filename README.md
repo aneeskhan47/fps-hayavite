@@ -1,3 +1,9 @@
+<p align="center">
+  <img src="screenshots/banner.png" alt="FPS Hayavite" width="100%">
+</p>
+
+<p align="center"><b>100% open source. No ads. No Subscriptions. No telemetry. No proprietary components. No source withheld.</b></p>
+
 # FPS Hayavite - Lightweight Game Performance Monitor - Anti-cheat safe
 
 A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while gaming — nothing else.
