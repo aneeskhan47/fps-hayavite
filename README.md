@@ -2,7 +2,11 @@
   <img src="screenshots/banner.png" alt="FPS Hayavite" width="100%">
 </p>
 
-<p align="center"><b>100% open source. No ads. No Subscriptions. No telemetry. No proprietary components. No source withheld.</b></p>
+<p align="center">
+  <b>100% open source. No ads. No Subscriptions. No telemetry. No proprietary components. No source withheld.</b>
+  <br>
+  <a href="https://ko-fi.com/aneeskhan47)">☕ Support on Ko-fi</a>
+</p>
 
 # FPS Hayavite - Lightweight Game Performance Monitor - Anti-cheat safe
 
