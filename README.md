@@ -263,6 +263,93 @@ fps-overlay/
 - [Intel IGCL](https://github.com/intel/drivers.gpu.control-library) - Intel GPU telemetry.
 - [Dear ImGui](https://github.com/ocornut/imgui) - User interface.
 
+## Security, Privacy & Transparency
+
+FPS Hayavite is designed to be a lightweight, privacy-friendly monitoring application. However, hardware monitoring on Windows sometimes requires access to low-level system interfaces. We believe users should understand what the application does, what permissions it requires, and the potential security implications before using it.
+
+### Kernel Driver (PawnIO)
+
+FPS Hayavite uses [PawnIO](https://github.com/namazso/PawnIO), an open-source hardware-access project, for certain low-level hardware monitoring operations, including CPU temperature readings.
+
+PawnIO is not a proprietary driver developed specifically for FPS Hayavite. It is an independently maintained project that is also used by other hardware monitoring and control applications, including [OpenRGB](https://openrgb.org/).
+
+Using an established, shared project allows FPS Hayavite to access hardware interfaces without implementing and maintaining its own custom kernel-mode driver.
+
+**Why is it necessary?**
+
+Some hardware sensors are not exposed through standard Windows APIs. Accessing them can require lower-level hardware interfaces that aren't available to ordinary user-mode applications.
+
+**Security considerations:**
+
+- PawnIO uses a Windows kernel-mode driver, which requires administrator privileges to install and operate.
+- Kernel-mode drivers run with elevated privileges and expand the system's attack surface.
+- Vulnerabilities in kernel-mode components can potentially have system-wide security implications.
+- Users should only install drivers obtained from trusted sources.
+- Anti-cheat software and Windows security policies may block hardware monitoring drivers. Compatibility cannot be guaranteed across all games and anti-cheat versions.
+
+Widespread adoption does not automatically make a kernel-mode driver risk-free. PawnIO remains a third-party dependency, and users should understand the associated security trade-offs.
+
+### User Consent
+
+Installing a kernel-mode driver is a meaningful security decision, not an ordinary application permission.
+
+FPS Hayavite should clearly communicate when PawnIO is required, why it is needed, and which monitoring features depend on it.
+
+Administrator privileges are requested for driver installation and related operations. Users should understand these requirements before proceeding.
+
+### Anti-Cheat Compatibility
+
+FPS Hayavite uses PresentMon-based frame-time monitoring rather than injecting code into game processes to capture FPS data.
+
+However, hardware monitoring components such as PawnIO operate independently of FPS capture and may be subject to restrictions imposed by anti-cheat software.
+
+We cannot guarantee compatibility with every anti-cheat system, game, or future update. If a game or anti-cheat system blocks a monitoring component, users should respect that restriction rather than attempting to bypass it.
+
+### Privacy
+
+FPS Hayavite is designed to perform monitoring locally.
+
+- No account registration required.
+- No subscription.
+- No advertisements.
+- No intentional collection or transmission of personal usage data or hardware telemetry.
+- No cloud dependency for normal monitoring functionality.
+
+### Open Source & Supply Chain
+
+FPS Hayavite is publicly available under the GPL-3.0 license.
+
+Users and developers are welcome to inspect the source code, review dependencies, report security issues, and contribute improvements.
+
+We recognize that publishing source code alone does not guarantee software security. Third-party dependencies, prebuilt binaries, release integrity, and driver updates are equally important parts of maintaining a trustworthy application.
+
+We aim to continuously improve dependency management, release verification, and security transparency.
+
+For security-related concerns, please report vulnerabilities privately to the maintainer rather than publicly disclosing exploitable details.
+
+## AI-Assisted Development
+
+FPS Hayavite is developed with the assistance of AI tools, including AI-assisted code generation and problem-solving.
+
+I believe AI is a legitimate development tool, just like IDEs, code completion, libraries, frameworks, and other tools that help developers work more efficiently.
+
+However, AI assistance does not replace my responsibility as the developer and maintainer of this project.
+
+I take responsibility for the codebase, including:
+
+- Reviewing and evaluating AI-generated implementations.
+- Understanding the functionality and design decisions within the project.
+- Testing features and investigating bugs.
+- Debugging issues and making necessary corrections.
+- Reviewing dependencies and their integration.
+- Maintaining the project and addressing reported issues.
+
+AI-generated code is not automatically correct, secure, or maintainable. It still requires engineering judgment, testing, review, and ongoing maintenance.
+
+The source code is publicly available, and everyone is welcome to inspect it, question implementation decisions, report problems, and contribute improvements.
+
+**I'm not claiming every line was manually typed by me. I'm claiming responsibility for the software I choose to publish and maintain.**
+
 ## Like this project?
 
  Please consider leaving a tip on Ko-Fi :)
