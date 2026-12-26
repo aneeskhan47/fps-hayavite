@@ -168,7 +168,7 @@ void RunSettingsFrame()
                 if (g_Config.showLows) {
                     ImGui::Indent(16.f);
                     ImGui::SetNextItemWidth(-1);
-                    ImGui::SliderInt("##lowswin", &g_Config.lowsWindowSec, 5, 120, locale::T("Last %d s"));
+                    ImGui::SliderInt("##lowswin", &g_Config.lowsWindowSec, 5, 120, locale::TF("Last %d s", g_Config.lowsWindowSec));
                     if (ImGui::IsItemDeactivatedAfterEdit())
                         fps::SetLowsWindowSeconds(g_Config.lowsWindowSec);
                     if (ImGui::IsItemHovered())

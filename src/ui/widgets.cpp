@@ -249,31 +249,31 @@ void RtlMutedText(const char* text)
         return;
     }
     // RTL: the shaped text is in visual order per line (locale::T reverses each '\n' line), so
-    // the visual start of a paragraph is its logical end. Split each paragraph where ImGui would
-    // wrap it, then draw the pieces last-first, right-aligned.
-    ImFont* font = ImGui::GetFont();
-    const float size = ImGui::GetFontSize();
+    // the visual start of a paragraph is its logical end. Fill each line with words taken from
+    // the visual end, and draw it right-aligned.
     const char* s = text;
     const char* end = text + strlen(text);
     const float startX = ImGui::GetCursorPosX();
-    std::vector<std::pair<const char*, const char*>> lines;
     while (s <= end) {
         const char* nl = static_cast<const char*>(memchr(s, '\n', (size_t)(end - s)));
         const char* paraEnd = nl ? nl : end;
-        lines.clear();
-        for (const char* p = s; p < paraEnd;) {
-            const char* lineEnd = font->CalcWordWrapPosition(size, p, paraEnd, avail);
-            if (lineEnd <= p) lineEnd = paraEnd;  // never loop without progress
-            lines.push_back({ p, lineEnd });
-            p = lineEnd;
-            while (p < paraEnd && *p == ' ') p++;  // the break's space starts no line
-        }
-        for (auto it = lines.rbegin(); it != lines.rend(); ++it) {
-            const float w = ImGui::CalcTextSize(it->first, it->second).x;
+        for (const char* lineEnd = paraEnd; lineEnd > s;) {
+            const char* lineStart = lineEnd;
+            while (lineStart > s) {
+                const char* word = lineStart - 1;  // the space before the words taken so far
+                while (word > s && word[-1] != ' ') word--;
+                if (lineStart < lineEnd && ImGui::CalcTextSize(word, lineEnd).x > avail) break;
+                lineStart = word;
+            }
+            const char* from = lineStart;
+            while (from < lineEnd && *from == ' ') from++;
+            const float w = ImGui::CalcTextSize(from, lineEnd).x;
             ImGui::SetCursorPosX(startX + (avail > w ? avail - w : 0.f));
             ImGui::PushStyleColor(ImGuiCol_Text, col);
-            ImGui::TextUnformatted(it->first, it->second);
+            ImGui::TextUnformatted(from, lineEnd);
             ImGui::PopStyleColor();
+            lineEnd = lineStart;
+            while (lineEnd > s && lineEnd[-1] == ' ') lineEnd--;  // the break's space ends no line
         }
         if (!nl) break;
         s = nl + 1;

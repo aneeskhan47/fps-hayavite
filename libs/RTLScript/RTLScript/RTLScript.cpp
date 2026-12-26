@@ -68,9 +68,13 @@ namespace RTLScript
 	}
 
 	size_t* FindArCharIndex(const UChar& arabicChar) {
+		// Local fix: the returned pointer must outlive this call (upstream returned &local).
+		static thread_local size_t found;
 		for (size_t i = 0; i < Arabic::ALPHABET_ALL_LETTERS.size(); i++)
-			if (MatchesLetterAnyForm(arabicChar, Arabic::ALPHABET_ALL_LETTERS[i]))
-				return &i;
+			if (MatchesLetterAnyForm(arabicChar, Arabic::ALPHABET_ALL_LETTERS[i])) {
+				found = i;
+				return &found;
+			}
 
 		return nullptr;
 	}
@@ -122,6 +126,16 @@ namespace RTLScript
 
 			if (isRTL || prevRTL && isPunctuationOrDigitOrSpace) {
 				prevRTL = true;
+				// Local fix: numbers read left to right inside RTL text too ("30", "59.9", "10:45").
+				if (std::iswdigit(line[i])) {
+					size_t end = i + 1;
+					while (end < line.size() && (std::iswdigit(line[end]) ||
+						((line[end] == L'.' || line[end] == L',' || line[end] == L':') && end + 1 < line.size() && std::iswdigit(line[end + 1]))))
+						end++;
+					temp = line.substr(i, end - i) + temp;
+					i = end - 1;
+					continue;
+				}
 				//if (isPunctuationOrDigitOrSpace) // To fix a char of count 1. to fix this bug: !?
 				temp = line[i] + temp;
 				//else {
@@ -157,7 +171,8 @@ namespace RTLScript
 		if (element == 0)
 			return nullptr;
 
-		size_t outElement = element - 1;
+		static thread_local size_t outElement;  // local fix: outlives the call
+		outElement = element - 1;
 
 		if (!CheckForAnyArabicDiacritic(text[outElement]))
 			return &outElement;
@@ -166,7 +181,8 @@ namespace RTLScript
 	}
 
 	size_t* GetNextCharElementIgnoringDiacritic(const UString& text, const size_t& element) {
-		size_t outElement = element + 1;
+		static thread_local size_t outElement;  // local fix: outlives the call
+		outElement = element + 1;
 		if (outElement <= text.size() - 1) {
 			if (!CheckForAnyArabicDiacritic(text[outElement]))
 				return &outElement;
