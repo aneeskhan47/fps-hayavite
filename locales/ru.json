@@ -193,7 +193,13 @@
       "Warning > %d°": "Предупреждение > %d°",
       "Critical < %d": "Критично < %d",
       "Critical > %d%%": "Критично > %d%%",
-      "Critical > %d°": "Критично > %d°"
+      "Critical > %d°": "Критично > %d°",
+      "  Start with Windows": "  Запускать вместе с Windows",
+      "Starts FPS Hayavite when you sign in, with the overlay already running.": "Запускает FPS Hayavite при входе в систему, сразу с оверлеем.",
+      "Could not change the startup setting.": "Не удалось изменить параметр автозапуска.",
+      "REFRESH RATE": "ЧАСТОТА ОБНОВЛЕНИЯ",
+      "Seconds between stat readings. Higher values use less CPU; FPS stays live.": "Секунды между замерами. Чем больше значение, тем меньше нагрузка на CPU; FPS обновляется всегда.",
+      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "Секунды между замерами LibreHardwareMonitor (температура, мощность, вентилятор и частота CPU)."
     },
     "overlay_display": {
       "FPS": "FPS",

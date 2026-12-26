@@ -193,7 +193,13 @@
       "Warning > %d°": "Uyarı > %d°",
       "Critical < %d": "Kritik < %d",
       "Critical > %d%%": "Kritik > %d%%",
-      "Critical > %d°": "Kritik > %d°"
+      "Critical > %d°": "Kritik > %d°",
+      "  Start with Windows": "  Windows ile başlat",
+      "Starts FPS Hayavite when you sign in, with the overlay already running.": "Oturum açtığınızda FPS Hayavite'yi katman açık olarak başlatır.",
+      "Could not change the startup setting.": "Başlangıç ayarı değiştirilemedi.",
+      "REFRESH RATE": "YENİLEME HIZI",
+      "Seconds between stat readings. Higher values use less CPU; FPS stays live.": "Okumalar arasındaki saniye. Yüksek değerler daha az CPU kullanır; FPS canlı kalır.",
+      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "LibreHardwareMonitor okumaları arasındaki saniye (CPU sıcaklığı, güç, fan ve saat hızı)."
     },
     "overlay_display": {
       "FPS": "FPS",
