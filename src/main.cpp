@@ -206,6 +206,11 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
             g_fontsNeedReload = false;
         }
 
+        // Sample the GPU only while something shows it: polling can keep a laptop's GPU awake.
+        gpu::SetSampling(g_Mode == MODE_OVERLAY && (g_OvlVisible || g_Config.trayIcons),
+                         g_Config.showGpuCoreFreq || g_Config.TrayWants(TRAY_GPU_CLOCK),
+                         g_Config.statsIntervalSec * 1000);
+
         // Latest native GPU readings (cheap copy; sampled on the gpu_native thread)
         g_gpuNative = gpu::GetSample();
 

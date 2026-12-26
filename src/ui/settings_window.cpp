@@ -275,6 +275,16 @@ void RunSettingsFrame()
                 RtlCheckbox(locale::T("  Show Seconds"), &g_Config.timeShowSeconds);
                 ImGui::Unindent(16.f);
             }
+            ImGui::Spacing(); ImGui::Spacing();
+            RtlSectionTitle(locale::T("REFRESH RATE"));
+            ImGui::Spacing();
+            ImGui::SetNextItemWidth(-1);
+            ImGui::SliderInt("##statsinterval", &g_Config.statsIntervalSec, 1, 10, "%d s", ImGuiSliderFlags_AlwaysClamp);
+            RtlMutedText(locale::T("Seconds between stat readings. Higher values use less CPU; FPS stays live."));
+            ImGui::Spacing();
+            ImGui::SetNextItemWidth(-1);
+            ImGui::SliderInt("##lhwminterval", &g_Config.lhwmIntervalSec, 1, 10, "%d s", ImGuiSliderFlags_AlwaysClamp);
+            RtlMutedText(locale::T("Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock)."));
         }
         else if (g_Config.settingsTab == SETTINGS_TAB_GPU) {
             RtlSectionTitle(locale::T("GPU SELECTION"));

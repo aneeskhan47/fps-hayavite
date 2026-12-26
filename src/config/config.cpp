@@ -202,6 +202,8 @@ void LoadConfig(OverlayConfig& cfg)
     cfg.showLows       = ReadIniInt("FPS", "showLows", 0) != 0;
     cfg.showFrameGraph = ReadIniInt("FPS", "showFrameGraph", 0) != 0;
     cfg.lowsWindowSec  = ReadIniInt("FPS", "lowsWindowSec", 30);
+    cfg.statsIntervalSec = ReadIniInt("Display", "statsIntervalSec", 1);
+    cfg.lhwmIntervalSec  = ReadIniInt("Display", "lhwmIntervalSec", 1);
     {
         const int legacyCpu = ReadIniInt("Display", "showCPU", 1);
         int cu = ReadIniInt("Display", "showCpuUsage", -1);
@@ -325,6 +327,10 @@ void LoadConfig(OverlayConfig& cfg)
     if (cfg.textEffect < TEXT_EFFECT_NONE || cfg.textEffect > TEXT_EFFECT_OUTLINE) cfg.textEffect = TEXT_EFFECT_NONE;
     if (cfg.lowsWindowSec < 5) cfg.lowsWindowSec = 5;
     if (cfg.lowsWindowSec > 120) cfg.lowsWindowSec = 120;
+    if (cfg.statsIntervalSec < 1) cfg.statsIntervalSec = 1;
+    if (cfg.statsIntervalSec > 10) cfg.statsIntervalSec = 10;
+    if (cfg.lhwmIntervalSec < 1) cfg.lhwmIntervalSec = 1;
+    if (cfg.lhwmIntervalSec > 10) cfg.lhwmIntervalSec = 10;
     if (cfg.resetStatsKey < 0 || cfg.resetStatsKey > 255) cfg.resetStatsKey = 0;
 }
 
@@ -361,6 +367,8 @@ void SaveConfig(const OverlayConfig& cfg)
     WriteIniInt("FPS", "showLows", cfg.showLows ? 1 : 0);
     WriteIniInt("FPS", "showFrameGraph", cfg.showFrameGraph ? 1 : 0);
     WriteIniInt("FPS", "lowsWindowSec", cfg.lowsWindowSec);
+    WriteIniInt("Display", "statsIntervalSec", cfg.statsIntervalSec);
+    WriteIniInt("Display", "lhwmIntervalSec", cfg.lhwmIntervalSec);
     WriteIniInt("Display", "showCpuUsage", cfg.showCpuUsage ? 1 : 0);
     WriteIniInt("Display", "showCpuTemp", cfg.showCpuTemp ? 1 : 0);
     WriteIniInt("Display", "showGpuUsage", cfg.showGpuUsage ? 1 : 0);

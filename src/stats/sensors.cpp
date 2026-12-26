@@ -6,7 +6,10 @@
 
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <tuple>
+
+#include "app/window.h"  // NowMs
 
 GpuInfo g_gpuList[MAX_GPUS];
 int g_gpuCount = 0;
@@ -94,20 +97,36 @@ void ValidateFrequencyPaths()
     }
 }
 
+// All LibreHardwareMonitor reads go through here. Each one makes LHWM refresh the whole device
+// behind the sensor (driver calls that wake CPU cores), so a sensor is read at most once per
+// lhwmIntervalSec and the last value is returned in between. Main thread only; may throw.
+static float ReadLhwm(const std::string& path)
+{
+    struct Cached { float value; double at; };
+    static std::map<std::string, Cached> cache;
+    const double now = NowMs();
+    const auto it = cache.find(path);
+    if (it != cache.end() && now - it->second.at < g_Config.lhwmIntervalSec * 1000.0 - 50.0)
+        return it->second.value;
+    const float v = LHWM::GetSensorValue(path);
+    cache[path] = { v, now };
+    return v;
+}
+
 void PollClockSensors()
 {
     try {
         if (g_lhwmAvailable && (g_Config.showCpuFreq || g_Config.TrayWants(TRAY_CPU_CLOCK)) && g_Config.cpuFreqPath[0])
-            g_cpuClockMHz = LHWM::GetSensorValue(std::string(g_Config.cpuFreqPath));
+            g_cpuClockMHz = ReadLhwm(g_Config.cpuFreqPath);
         else
             g_cpuClockMHz = 0.f;
 
         if ((g_Config.showGpuCoreFreq || g_Config.TrayWants(TRAY_GPU_CLOCK)) && GpuClockAvailable()) {
             if (IsNativeClockPath(g_Config.gpuCoreFreqPath)) {
-                const float mhz = gpu::GetSample().coreClockMHz;  // sampled every 125 ms off-thread
+                const float mhz = gpu::GetSample().coreClockMHz;  // sampled off-thread
                 g_gpuCoreClockMHz = mhz > 0.f ? mhz : 0.f;
             } else {
-                g_gpuCoreClockMHz = LHWM::GetSensorValue(std::string(g_Config.gpuCoreFreqPath));
+                g_gpuCoreClockMHz = ReadLhwm(g_Config.gpuCoreFreqPath);
             }
         } else {
             g_gpuCoreClockMHz = 0.f;
@@ -119,21 +138,22 @@ void PollClockSensors()
     }
 }
 
-// CPU sensors that only LibreHardwareMonitor provides (temperature, package power, fan).
+// CPU sensors that only LibreHardwareMonitor provides (temperature, package power, fan). Every
+// read makes LHWM refresh the hardware behind it, so only the ones on screen are read.
 void PollLHWMStats()
 {
     if (!g_lhwmAvailable) return;
 
     try {
         // CPU temperature (stored in g_lhwmCpuTemp, used directly elsewhere)
-        if (!g_lhwmCpuTempPath.empty()) {
-            g_lhwmCpuTemp = LHWM::GetSensorValue(g_lhwmCpuTempPath);
+        if (!g_lhwmCpuTempPath.empty() && (g_Config.showCpuTemp || g_Config.TrayWants(TRAY_CPU_TEMP))) {
+            g_lhwmCpuTemp = ReadLhwm(g_lhwmCpuTempPath);
         }
-        if (!g_lhwmCpuPowerPath.empty()) {
-            g_cpuPower = LHWM::GetSensorValue(g_lhwmCpuPowerPath);
+        if (!g_lhwmCpuPowerPath.empty() && (g_Config.showCpuPower || g_Config.TrayWants(TRAY_CPU_POWER))) {
+            g_cpuPower = ReadLhwm(g_lhwmCpuPowerPath);
         }
-        if (!g_lhwmCpuFanPath.empty()) {
-            g_cpuFanRpm = LHWM::GetSensorValue(g_lhwmCpuFanPath);
+        if (!g_lhwmCpuFanPath.empty() && (g_Config.showCpuFan || g_Config.TrayWants(TRAY_CPU_FAN))) {
+            g_cpuFanRpm = ReadLhwm(g_lhwmCpuFanPath);
         }
     }
     catch (...) {
@@ -141,11 +161,11 @@ void PollLHWMStats()
     }
 }
 
-static float LhwmReadOr(const std::string& path, float fallback)
+static float LhwmReadOr(const std::string& path, float fallback, bool wanted = true)
 {
-    if (!g_lhwmAvailable || path.empty()) return fallback;
+    if (!wanted || !g_lhwmAvailable || path.empty()) return fallback;
     try {
-        return LHWM::GetSensorValue(path);
+        return ReadLhwm(path);
     } catch (...) {
         return fallback;
     }
@@ -161,8 +181,10 @@ void PollGpuStats()
     // LHWM reports VRAM in MB; the overlay shows GB
     g_vramUsed  = s.vramUsedGB  >= 0.f ? s.vramUsedGB  : LhwmReadOr(g_lhwmGpuVramUsedPath, g_vramUsed * 1024.0f) / 1024.0f;
     g_vramTotal = s.vramTotalGB >= 0.f ? s.vramTotalGB : LhwmReadOr(g_lhwmGpuVramTotalPath, g_vramTotal * 1024.0f) / 1024.0f;
-    g_gpuPower  = s.powerW      >= 0.f ? s.powerW      : LhwmReadOr(g_lhwmGpuPowerPath, g_gpuPower);
-    g_gpuFanRpm = s.fanRpm      >= 0.f ? s.fanRpm      : LhwmReadOr(g_lhwmGpuFanPath, g_gpuFanRpm);
+    g_gpuPower  = s.powerW      >= 0.f ? s.powerW      : LhwmReadOr(g_lhwmGpuPowerPath, g_gpuPower,
+                                                            g_Config.showGpuPower || g_Config.TrayWants(TRAY_GPU_POWER));
+    g_gpuFanRpm = s.fanRpm      >= 0.f ? s.fanRpm      : LhwmReadOr(g_lhwmGpuFanPath, g_gpuFanRpm,
+                                                            g_Config.showGpuFan || g_Config.TrayWants(TRAY_GPU_FAN));
 }
 
 // The other GPUs ticked on the GPU page (never the selected one): native readings where the

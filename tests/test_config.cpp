@@ -35,6 +35,24 @@ struct TempConfigDir {
     }
 };
 
+TEST_CASE(Config_ReadingIntervalsAreClamped)
+{
+    TempConfigDir tmp;
+    OverlayConfig c;
+    CHECK_EQ(c.statsIntervalSec, 1);
+    tmp.Set("Display", "statsIntervalSec", "0");  // would poll without pause
+    LoadConfig(c);
+    CHECK_EQ(c.statsIntervalSec, 1);
+    tmp.Set("Display", "lhwmIntervalSec", "-3");
+    LoadConfig(c);
+    CHECK_EQ(c.lhwmIntervalSec, 1);
+    tmp.Set("Display", "lhwmIntervalSec", "99");
+    tmp.Set("Display", "statsIntervalSec", "500");
+    LoadConfig(c);
+    CHECK_EQ(c.statsIntervalSec, 10);
+    CHECK_EQ(c.lhwmIntervalSec, 10);
+}
+
 TEST_CASE(Config_SaveThenLoadRoundTrips)
 {
     TempConfigDir tmp;
@@ -48,6 +66,8 @@ TEST_CASE(Config_SaveThenLoadRoundTrips)
     a.showLows = true;
     a.showFrameGraph = true;
     a.lowsWindowSec = 60;
+    a.statsIntervalSec = 5;
+    a.lhwmIntervalSec = 7;
     a.resetStatsKey = VK_F9;
     a.showCpuPower = true;
     a.showTime = true;
@@ -84,6 +104,8 @@ TEST_CASE(Config_SaveThenLoadRoundTrips)
     CHECK_EQ(b.showLows, true);
     CHECK_EQ(b.showFrameGraph, true);
     CHECK_EQ(b.lowsWindowSec, 60);
+    CHECK_EQ(b.statsIntervalSec, 5);
+    CHECK_EQ(b.lhwmIntervalSec, 7);
     CHECK_EQ(b.resetStatsKey, VK_F9);
     CHECK_EQ(b.showCpuPower, true);
     CHECK_EQ(b.showTime, true);

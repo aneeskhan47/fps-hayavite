@@ -228,8 +228,10 @@ Sample                  g_sample;
 std::vector<int>        g_extraWanted;   // adapters sampled besides the active one (SetExtraAdapters)
 std::vector<Sample>     g_extraSamples;  // per adapter index; only entries in g_extraWanted are kept fresh
 
-constexpr auto kFastInterval = std::chrono::milliseconds(125);  // core clock (sparkline)
-constexpr auto kSlowInterval = std::chrono::milliseconds(1000); // everything else
+std::atomic<bool>       g_live{false};        // SetSampling
+std::atomic<bool>       g_wantClock{false};
+std::atomic<int>        g_intervalMs{1000};
+constexpr int           kProbeTicks = 3;      // readings taken while not live (rates need two)
 
 bool InitPdh()
 {
@@ -404,6 +406,8 @@ void SamplerLoop()
 {
     SetThreadDescription(GetCurrentThread(), L"FPSHayavite GPU sampler");
     int lastActive = -2;
+    bool wasLive = false;
+    int probesLeft = 0;
     Sample cur;
     auto nextSlow = std::chrono::steady_clock::now();
 
@@ -414,19 +418,40 @@ void SamplerLoop()
             lastActive = active;
             cur = Sample{};
             nextSlow = now;
+            probesLeft = kProbeTicks;
+        }
+        const bool live = g_live.load(std::memory_order_acquire);
+        const bool wantClock = live && g_wantClock.load(std::memory_order_acquire);
+        const auto interval = std::chrono::milliseconds(live ? g_intervalMs.load(std::memory_order_acquire) : 1000);
+        if (live != wasLive) {
+            wasLive = live;
+            // Usage is a rate since the last collection: start a fresh window instead of
+            // averaging over the whole pause.
+            if (live && probesLeft < kProbeTicks) {
+                if (g_pdhQuery) PdhCollectQueryData(g_pdhQuery);
+                nextSlow = now + std::chrono::milliseconds(500);
+            }
+        }
+        if (nextSlow > now + interval) nextSlow = now + interval;  // the interval was shortened
+        if (!live && probesLeft <= 0) {
+            std::unique_lock<std::mutex> lk(g_mutex);
+            g_cv.wait(lk, [] { return g_wake || !g_running.load(); });
+            g_wake = false;
+            continue;
         }
         const bool slowTick = now >= nextSlow;
         if (slowTick) {
             // Engine utilization is a rate between two collections: collect once per tick and
             // read every adapter from it, so extra adapters do not shorten the active one's window.
             g_pdhCollected = g_pdhQuery && PdhCollectQueryData(g_pdhQuery) == ERROR_SUCCESS;
-            nextSlow = now + kSlowInterval;
+            nextSlow = now + interval;
+            if (probesLeft > 0) probesLeft--;
         }
         if (active >= 0 && active < (int)g_adapters.size()) {
             AdapterState& st = g_state[active];
             if (slowTick)
                 ReadSlow(g_adapters[active], st, cur);
-            cur.coreClockMHz = g_adapters[active].hasClock ? ReadCoreClockMHz(st) : -1.f;
+            cur.coreClockMHz = wantClock && g_adapters[active].hasClock ? ReadCoreClockMHz(st) : -1.f;
         }
         Publish(active, cur);
 
@@ -444,7 +469,9 @@ void SamplerLoop()
         }
 
         std::unique_lock<std::mutex> lk(g_mutex);
-        g_cv.wait_for(lk, kFastInterval, [] { return g_wake || !g_running.load(); });
+        auto until = nextSlow;
+        if (wantClock) until = std::min(until, now + interval / 2);
+        g_cv.wait_until(lk, until, [] { return g_wake || !g_running.load(); });
         g_wake = false;
     }
 }
@@ -662,6 +689,19 @@ void SetActiveAdapter(int index)
     {
         std::lock_guard<std::mutex> lk(g_mutex);
         g_sample = Sample{};
+        g_wake = true;
+    }
+    g_cv.notify_all();
+}
+
+void SetSampling(bool live, bool wantClock, int intervalMs)
+{
+    if (live == g_live.load() && wantClock == g_wantClock.load() && intervalMs == g_intervalMs.load()) return;
+    {
+        std::lock_guard<std::mutex> lk(g_mutex);
+        g_live.store(live, std::memory_order_release);
+        g_wantClock.store(wantClock, std::memory_order_release);
+        g_intervalMs.store(intervalMs, std::memory_order_release);
         g_wake = true;
     }
     g_cv.notify_all();

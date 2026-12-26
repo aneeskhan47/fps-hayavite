@@ -99,18 +99,18 @@ void UpdateLiveStats()
     g_frameStats = fps::GetStats();
     if (g_Config.showFrameGraph) fps::GetFrameTimeHistory(g_frameTimes);
 
-    // ── Periodic metrics (once/sec) ──
+    // ── Periodic metrics (every statsIntervalSec, clocks twice as often) ──
     // Skip ALL stats reading while dragging for maximum smoothness (values stay cached)
     auto now = Clock::now();
+    const float interval = (float)g_Config.statsIntervalSec - 0.05f;  // frames come every ~0.1 s
+    static bool firstReading = true;
 
     if (!g_isDragging) {
         float cpuElapsed = std::chrono::duration<float>(now - lastCpuTime).count();
-        if (cpuElapsed >= 1.0f) {
+        if (cpuElapsed >= interval) {
             g_cpuUsage = GetCpuUsage();
-            // Poll CPU temp - prefer LHWM over WMI
-            if (g_lhwmAvailable && !g_lhwmCpuTempPath.empty()) {
-                g_cpuTemp = g_lhwmCpuTemp;
-            } else if (g_cpuTempAvailable) {
+            // CPU temp: WMI only when LHWM has none (LHWM is read on its own interval below)
+            if (!(g_lhwmAvailable && !g_lhwmCpuTempPath.empty()) && g_cpuTempAvailable && (g_Config.showCpuTemp || g_Config.TrayWants(TRAY_CPU_TEMP))) {
                 g_cpuTemp = QueryCpuTemperature();
             }
             ReadBattery();
@@ -118,9 +118,8 @@ void UpdateLiveStats()
         }
 
         float gpuElapsed = std::chrono::duration<float>(now - lastGpuTime).count();
-        if (gpuElapsed >= 1.0f) {
-            // CPU sensors from LHWM; GPU from native sources with LHWM fallback
-            PollLHWMStats();
+        if (gpuElapsed >= interval) {
+            // GPU from native sources with LHWM fallback
             PollGpuStats();
             PollOtherGpus();
             lastGpuTime = now;
@@ -133,15 +132,27 @@ void UpdateLiveStats()
             }
         }
 
+        // CPU sensors from LHWM, on their own interval
+        static Clock::time_point lastLhwmTime;  // epoch: read as soon as LHWM is ready
+        if (g_lhwmAvailable &&
+            std::chrono::duration<float>(now - lastLhwmTime).count() >= (float)g_Config.lhwmIntervalSec - 0.05f) {
+            lastLhwmTime = now;
+            PollLHWMStats();
+            if (!g_lhwmCpuTempPath.empty()) g_cpuTemp = g_lhwmCpuTemp;
+        }
+
         // ── RAM ──
-        MEMORYSTATUSEX mem = {}; mem.dwLength = sizeof(mem);
-        GlobalMemoryStatusEx(&mem);
-        g_ramUsed  = (float)(mem.ullTotalPhys - mem.ullAvailPhys) / (1024.f*1024.f*1024.f);
-        g_ramTotal = (float)(mem.ullTotalPhys)                    / (1024.f*1024.f*1024.f);
+        if (firstReading || cpuElapsed >= interval) {
+            MEMORYSTATUSEX mem = {}; mem.dwLength = sizeof(mem);
+            GlobalMemoryStatusEx(&mem);
+            g_ramUsed  = (float)(mem.ullTotalPhys - mem.ullAvailPhys) / (1024.f*1024.f*1024.f);
+            g_ramTotal = (float)(mem.ullTotalPhys)                    / (1024.f*1024.f*1024.f);
+            firstReading = false;
+        }
 
         static auto lastClkPoll = Clock::now();
         float clkDt = std::chrono::duration<float>(now - lastClkPoll).count();
-        if (clkDt >= 0.12f) {
+        if (clkDt >= (float)g_Config.statsIntervalSec * 0.5f - 0.05f) {
             lastClkPoll = now;
             PollClockSensors();
         }
