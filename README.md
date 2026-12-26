@@ -47,7 +47,7 @@ A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while
 - **FPS** — Real in-game framerate captured with Intel **PresentMon**'s PresentData library (DirectX 9–12, OpenGL, Vulkan)
 - **Frame time & lows** — Optional **frame time (ms)**, **1% / 0.1% low FPS** (99th / 99.9th percentile frame time over the last 5–120 s, resettable with a hotkey) and a **frame time graph**
 - **CPU** — Usage, temperature, optional **power draw (W)**, optional **fan speed (RPM)**, and optional **clock (MHz)** with a minimal sparkline; pick the LHWM clock sensor in settings
-- **GPU** — Usage, temperature, optional **power draw (W)**, and optional **fan speed (RPM)** (NVIDIA, AMD, Intel) read natively through each vendor's own driver library (**NVML** for NVIDIA, **ADLX** for AMD RDNA and newer, **IGCL** for Intel Arc and newer), plus **D3DKMT** and **PDH** (the same counters Task Manager uses), with **LibreHardwareMonitor** as fallback for older GPUs
+- **GPU** — Usage, temperature, optional **power draw (W)**, and optional **fan speed (RPM)** (NVIDIA, AMD, Intel) read natively through each vendor's own driver library (**NVML** for NVIDIA, **ADLX** for AMD RDNA and newer, **IGCL** for Intel Arc and newer), plus **D3DKMT** and **PDH** (the same counters Task Manager uses, so NVIDIA usage matches it too), with **LibreHardwareMonitor** as fallback for older GPUs
 - **GPU core clock** — Optional **core frequency (MHz)** with a minimal sparkline; pick the native clock or an LHWM clock sensor for the **selected GPU**
 - **Multi-GPU** — Detect all GPUs (listed instantly from DXGI) and choose which one to monitor
 - **VRAM** — Memory usage as percent and used / total GB, percent only, or GB only
@@ -57,6 +57,8 @@ A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while
 - **Colors, font and thresholds** — Pick every overlay color (values, warning / critical, labels, power, fan, graphs, time, process), the warning / critical thresholds for FPS, usage and CPU / GPU temperature, the overlay font, and a shadow or outline for readability
 - **Several GPUs at once** — Besides the selected GPU, show any other GPUs (e.g. an iGPU or a second card) as GPU2, GPU3... with usage, temperature and VRAM
 - **Live tray icons** — Show any stat (FPS, CPU / GPU usage, temperature, power, clock, fan, VRAM, RAM, battery) as a number in the system tray: one icon with every stat in its tooltip, or one icon per stat, colored by your warning / critical thresholds. Can run with the overlay hidden (tray icons only)
+- **Refresh rate** — Choose how often stats are read (1–10 s), with a separate rate for LibreHardwareMonitor sensors; FPS always stays live
+- **Start with Windows** — Optional; starts the overlay when you sign in, without a UAC prompt (uses Task Scheduler)
 - **Temperature units** — Celsius or Fahrenheit
 - **Process label** — Shows which process is used for the FPS / game name line
 - **Position & opacity** — Corners or drag-to-place; opacity for the overlay
@@ -66,7 +68,7 @@ A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while
 - **System tray** — Minimized when running in the background
 - **CTRL + drag / CTRL + right-click menu** — Move the overlay or open hide / settings / exit without affecting other apps
 - **Localization With RTL Support** — Supports 16 languages with RTL support for Arabic, Persian, Urdu, and other RTL languages.
-- **Lightweight** — No installer, no background services, no bloat, ~9 MB portable folder
+- **Lightweight** — Redraws only when a value changes; no installer, no background services, no bloat, ~9 MB portable folder
 
 ## Screenshots
 
