@@ -24,6 +24,7 @@
 // Requires: run as Administrator for game FPS capture (PresentMon's trace session needs it)
 
 #include <windows.h>
+#include <cstring>
 #include <thread>
 
 #include "imgui.h"
@@ -36,6 +37,7 @@
 #include "app/window.h"
 #include "app/tray_stats.h"
 #include "config/config.h"
+#include "core/startup_task_xml.h"
 #include "gpu/gpu_native.h"
 #include "locale/locale.h"
 #include "stats/cpu_usage.h"
@@ -79,9 +81,10 @@ static void ShowWelcomeMessage()
 // ═══════════════════════════════════════════════════════════════════════════
 // WinMain
 // ═══════════════════════════════════════════════════════════════════════════
-int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
+int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR cmdLine, int)
 {
     g_hInstance = hInst;
+    const bool startedAtSignIn = cmdLine && strstr(cmdLine, STARTUP_SWITCH);  // "Start with Windows"
 
     // ── Load saved configuration ──
     LoadConfig(g_Config);
@@ -153,8 +156,9 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
         g_cpuTempAvailable = (testTemp > 0.0f && testTemp < 150.0f);
     }
 
-    // Show config window (unless auto-start is enabled)
-    if (!g_Config.autoStart) {
+    // Show config window (unless the overlay starts right away)
+    const bool startOverlayNow = g_Config.autoStart || startedAtSignIn;
+    if (!startOverlayNow) {
         ShowWindow(g_hwnd, SW_SHOW);
         UpdateWindow(g_hwnd);
     }
@@ -179,7 +183,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
 
 
     // ── Auto-start overlay if enabled ──
-    if (g_Config.autoStart) {
+    if (startOverlayNow) {
         g_Pending = CMD_START_OVERLAY;
     }
 

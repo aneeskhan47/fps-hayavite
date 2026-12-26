@@ -1,6 +1,7 @@
 #include "ui/settings_window.h"
 
 #include "app/app.h"
+#include "app/startup_task.h"
 #include "app/update_checker.h"
 #include "app/window.h"
 #include "config/config.h"
@@ -634,6 +635,17 @@ void RunSettingsFrame()
         }
         else if (g_Config.settingsTab == SETTINGS_TAB_STARTUP) {
             RtlSectionTitle(locale::T("STARTUP"));
+            ImGui::Spacing();
+            // The setting lives in Task Scheduler, not config.ini: ask it once.
+            static bool startWithWindows = IsStartWithWindowsEnabled();
+            static bool startupFailed = false;
+            if (RtlCheckbox(locale::T("  Start with Windows"), &startWithWindows)) {
+                startupFailed = !SetStartWithWindows(startWithWindows);
+                startWithWindows = IsStartWithWindowsEnabled();
+            }
+            if (startupFailed)
+                ImGui::TextColored(ImVec4(.9f,.4f,.2f,1), "%s", locale::T("Could not change the startup setting."));
+            RtlMutedText(locale::T("Starts FPS Hayavite when you sign in, with the overlay already running."));
             ImGui::Spacing();
             RtlCheckbox(locale::T("  Start overlay immediately"), &g_Config.autoStart);
             if (ImGui::IsItemHovered())
