@@ -192,6 +192,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
         if (g_Pending == CMD_EXIT)          { g_Running = false; break; }
 
         while (PeekMessage(&msg, nullptr, 0U, 0U, PM_REMOVE)) {
+            g_lastInputMs = NowMs();
             TranslateMessage(&msg); DispatchMessage(&msg);
             if (msg.message == WM_QUIT) g_Running = false;
         }

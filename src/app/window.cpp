@@ -10,7 +10,9 @@
 
 #include <dwmapi.h>
 #include <shellapi.h>
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
 
 #include "imgui.h"
 #include "imgui_impl_win32.h"
@@ -105,10 +107,13 @@ void CreateRenderTarget()
     ID3D11Texture2D* buf = nullptr;
     g_pSwapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&buf));
     if (buf) { g_pd3dDevice->CreateRenderTargetView(buf, nullptr, &g_pRenderTargetView); buf->Release(); }
+    ForceNextPresent();
 }
 
 void CleanupRenderTarget()
 {
+    // ResizeBuffers fails while the old back buffer is still bound to the context.
+    if (g_pd3dDeviceContext) g_pd3dDeviceContext->OMSetRenderTargets(0, nullptr, nullptr);
     if (g_pRenderTargetView) { g_pRenderTargetView->Release(); g_pRenderTargetView = nullptr; }
 }
 
@@ -187,11 +192,9 @@ void SwitchToOverlay()
     ShutdownBackends();
     DestroyWindow(g_hwnd);
 
-    // Cover the monitor work area only (excludes taskbar) so the topmost overlay does not hide it.
-    RECT wa;
-    SystemParametersInfo(SPI_GETWORKAREA, 0, &wa, 0);
-    const int w = wa.right - wa.left;
-    const int h = wa.bottom - wa.top;
+    // Starts tiny: RunOverlayFrame keeps the window exactly around the stats box. A window the
+    // size of the screen made the desktop compositor blend the whole screen for every frame.
+    const RECT wa = PrimaryWorkArea();
     
     // Always start click-through - we toggle it when CTRL is held
     DWORD exStyle = WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE;
@@ -199,7 +202,7 @@ void SwitchToOverlay()
     g_hwnd = CreateWindowEx(
         exStyle,
         "FPSHayavite", "FPS Hayavite", WS_POPUP,
-        wa.left, wa.top, w, h, nullptr, nullptr, g_hInstance, nullptr);
+        wa.left, wa.top, 32, 32, nullptr, nullptr, g_hInstance, nullptr);
 
     SetLayeredWindowAttributes(g_hwnd, RGB(0,0,0), 255, LWA_ALPHA);
     // Explorer (not elevated) broadcasts TaskbarCreated when it restarts; UIPI drops it for an
@@ -236,20 +239,95 @@ void SwitchToConfig()
     InitBackends();
     ShowWindow(g_hwnd, SW_SHOW);
     g_Mode = MODE_CONFIG;
+    g_lastInputMs = NowMs();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Rendering
 // ═══════════════════════════════════════════════════════════════════════════
+double g_lastInputMs = 0.0;
+
+static uint64_t s_presentedHash = 0;
+static bool     s_forcePresent = true;
+
+void ForceNextPresent() { s_forcePresent = true; }
+
+double NowMs()
+{
+    static const double msPerTick = [] {
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        return 1000.0 / (double)f.QuadPart;
+    }();
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return (double)t.QuadPart * msPerTick;
+}
+
+void WaitForWork(double ms)
+{
+    if (ms <= 0.0) return;
+    // The default timer only ticks every ~15.6 ms, too coarse for smooth dragging.
+    static const HANDLE timer = [] {
+        HANDLE h = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+        return h ? h : CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);  // before Windows 10 1803
+    }();
+    LARGE_INTEGER due;
+    due.QuadPart = -(LONGLONG)(ms * 10000.0);  // relative, in 100 ns units
+    if (timer && SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE))
+        MsgWaitForMultipleObjectsEx(1, &timer, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    else
+        MsgWaitForMultipleObjectsEx(0, nullptr, (DWORD)ms + 1, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+}
+
+// FNV-1a over 8-byte words.
+static uint64_t HashBytes(uint64_t h, const void* data, size_t size)
+{
+    const unsigned char* p = static_cast<const unsigned char*>(data);
+    for (; size >= 8; p += 8, size -= 8) {
+        uint64_t w;
+        memcpy(&w, p, 8);
+        h = (h ^ w) * 1099511628211ull;
+        h ^= h >> 32;
+    }
+    for (; size > 0; p++, size--) h = (h ^ *p) * 1099511628211ull;
+    return h;
+}
+
+static uint64_t HashDrawData(const ImDrawData* dd)
+{
+    uint64_t h = 14695981039346656037ull;
+    h = HashBytes(h, &dd->DisplaySize, sizeof(dd->DisplaySize));
+    for (const ImDrawList* dl : dd->CmdLists) {
+        h = HashBytes(h, dl->VtxBuffer.Data, (size_t)dl->VtxBuffer.size_in_bytes());
+        h = HashBytes(h, dl->IdxBuffer.Data, (size_t)dl->IdxBuffer.size_in_bytes());
+        for (const ImDrawCmd& cmd : dl->CmdBuffer) {
+            h = HashBytes(h, &cmd.ClipRect, sizeof(cmd.ClipRect));
+            h = HashBytes(h, &cmd.ElemCount, sizeof(cmd.ElemCount));
+        }
+    }
+    return h;
+}
+
 void Present(float r, float g, float b, float a)
 {
     ImGui::Render();
+    ImDrawData* dd = ImGui::GetDrawData();
+
+    bool texturesPending = false;  // e.g. a glyph used for the first time
+    if (dd->Textures)
+        for (const ImTextureData* tex : *dd->Textures)
+            if (tex->Status != ImTextureStatus_OK) texturesPending = true;
+    const uint64_t hash = HashDrawData(dd);
+    if (!s_forcePresent && !texturesPending && hash == s_presentedHash) return;
+
     const float c[4] = { r, g, b, a };
     g_pd3dDeviceContext->OMSetRenderTargets(1, &g_pRenderTargetView, nullptr);
     g_pd3dDeviceContext->ClearRenderTargetView(g_pRenderTargetView, c);
-    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
-    // Disable VSync while dragging for instant response (reduces ~16ms latency per frame)
-    g_pSwapChain->Present(g_isDragging ? 0 : 1, 0);
+    ImGui_ImplDX11_RenderDrawData(dd);
+    const HRESULT hr = g_pSwapChain->Present(0, 0);
+    s_presentedHash = hash;
+    s_forcePresent = hr != S_OK;  // occluded: draw again once it can be seen
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -276,6 +354,11 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
         return 0;
     case WM_DESTROY:
         return 0;
+    case WM_PAINT:
+    case WM_SHOWWINDOW:
+    case WM_DISPLAYCHANGE:
+        ForceNextPresent();
+        break;
     case WM_GETMINMAXINFO:
         if (g_Mode == MODE_CONFIG && lParam) {
             MINMAXINFO* mmi = (MINMAXINFO*)lParam;

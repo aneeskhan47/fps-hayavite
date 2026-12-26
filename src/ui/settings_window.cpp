@@ -19,8 +19,27 @@
 #include "imgui_impl_win32.h"
 #include "imgui_impl_dx11.h"
 
+// Redraw pacing: smooth while the window is being used, a few checks a second otherwise (sensor
+// loading state, update notice), nothing while minimized.
+static bool WaitForNextSettingsFrame()
+{
+    constexpr double kActiveMs = 1000.0 / 60.0;
+    constexpr double kIdleMs = 250.0;
+    constexpr double kActiveForMs = 600.0;  // after the last input: hover delays, queued events
+    static double lastFrame = 0.0;
+
+    if (IsIconic(g_hwnd)) { WaitForWork(kIdleMs); return false; }
+    const double now = NowMs();
+    const bool active = g_listeningFor != 0 || now - g_lastInputMs < kActiveForMs;
+    const double wait = lastFrame + (active ? kActiveMs : kIdleMs) - now;
+    if (wait > 0.0) { WaitForWork(wait); return false; }
+    lastFrame = now;
+    return true;
+}
+
 void RunSettingsFrame()
 {
+    if (!WaitForNextSettingsFrame()) return;
     ImGuiIO& io = ImGui::GetIO();
 
     // ── Hotkey listener (runs even during config rendering) ──

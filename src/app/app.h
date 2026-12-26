@@ -37,7 +37,7 @@ extern HINSTANCE g_hInstance;
 extern HWND      g_hwnd;
 extern RECT      g_overlayBounds;          // ImGui overlay bounds for hit-testing
 extern bool      g_isDragging;             // True when user is dragging the overlay
-extern bool      g_overlayForceCornerSnap; // one shot: snap to corner preset (after Reset Position)
+extern bool      g_overlayForceCornerSnap; // one shot: redraw at the corner preset now (Reset Position)
 extern bool      g_isAdmin;                // running as administrator?
 
 // ── Hardware info ──
