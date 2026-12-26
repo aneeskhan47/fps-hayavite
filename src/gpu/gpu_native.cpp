@@ -340,7 +340,7 @@ float ReadCoreClockMHz(const AdapterState& st)
 
 void ReadSlow(const Adapter& a, AdapterState& st, Sample& s)
 {
-    // Vendor-neutral sources first; NVML (more precise on NVIDIA) overrides below.
+    // Vendor-neutral sources first; the vendor library overrides below (except NVIDIA usage).
     float pdhUsage = -1.f, pdhVram = -1.f;
     ReadPdh(a, pdhUsage, pdhVram);
     s.usagePct   = pdhUsage;
@@ -363,7 +363,9 @@ void ReadSlow(const Adapter& a, AdapterState& st, Sample& s)
 
     if (st.nvml) {
         nvmlUtilization_t u = {};
-        if (g_nvml.GetUtilization && g_nvml.GetUtilization(st.nvml, &u) == NVML_SUCCESS_)
+        // NVML counts time with any work on the GPU, which reads far higher than Task Manager on
+        // light loads. Keep the PDH figure so the overlay and Task Manager agree.
+        if (s.usagePct < 0.f && g_nvml.GetUtilization && g_nvml.GetUtilization(st.nvml, &u) == NVML_SUCCESS_)
             s.usagePct = (float)u.gpu;
         unsigned int t = 0;
         if (g_nvml.GetTemperature && g_nvml.GetTemperature(st.nvml, NVML_TEMPERATURE_GPU_, &t) == NVML_SUCCESS_)

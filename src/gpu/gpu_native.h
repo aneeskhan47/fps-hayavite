@@ -2,7 +2,7 @@
 //
 // Sources, best first per metric:
 //   - The GPU vendor's own library, shipped with its driver (see gpu_vendor.h):
-//       NVIDIA NVML (nvml.dll): usage, temperature, VRAM, power, core clock
+//       NVIDIA NVML (nvml.dll): temperature, VRAM, power, core clock (usage only if PDH has none)
 //       AMD ADLX (amdadlx64.dll, RDNA and newer): usage, temperature, VRAM, power, fan, core clock
 //       Intel IGCL (ControlLib.dll, Arc and newer): usage, temperature, VRAM, power, fan, core clock
 //   - D3DKMT adapter / node perf data (WDDM 2.4+, what Task Manager uses): temperature, fan RPM,
