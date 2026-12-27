@@ -199,7 +199,9 @@
       "Could not change the startup setting.": "Kan de opstartinstelling niet wijzigen.",
       "REFRESH RATE": "VERVERSINGSSNELHEID",
       "Seconds between stat readings. Higher values use less CPU; FPS stays live.": "Seconden tussen metingen. Hogere waarden gebruiken minder CPU; FPS blijft live.",
-      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "Seconden tussen LibreHardwareMonitor-metingen (CPU-temperatuur, vermogen, ventilator en kloksnelheid)."
+      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "Seconden tussen LibreHardwareMonitor-metingen (CPU-temperatuur, vermogen, ventilator en kloksnelheid).",
+      "Settings:": "Instellingen:",
+      "Opens the settings from the overlay, and starts the overlay from the settings.": "Opent de instellingen vanuit de overlay en start de overlay vanuit de instellingen."
     },
     "overlay_display": {
       "FPS": "FPS",

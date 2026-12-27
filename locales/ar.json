@@ -210,7 +210,9 @@
       "Could not change the startup setting.": "تعذّر تغيير إعداد بدء التشغيل.",
       "REFRESH RATE": "معدل التحديث",
       "Seconds between stat readings. Higher values use less CPU; FPS stays live.": "عدد الثواني بين قراءات الإحصاءات. القيم الأعلى تستهلك المعالج أقل، ويبقى معدل الإطارات مباشرًا.",
-      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "عدد الثواني بين قراءات حساسات المعالج: الحرارة والاستهلاك والمروحة والتردد عبر LibreHardwareMonitor"
+      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "عدد الثواني بين قراءات حساسات المعالج: الحرارة والاستهلاك والمروحة والتردد عبر LibreHardwareMonitor",
+      "Settings:": "الإعدادات:",
+      "Opens the settings from the overlay, and starts the overlay from the settings.": "يفتح الإعدادات من الطبقة، ويشغّل الطبقة من الإعدادات."
     },
     "overlay_display": {
       "FPS": "FPS",

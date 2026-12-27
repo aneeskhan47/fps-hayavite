@@ -221,7 +221,9 @@
       "Could not change the startup setting.": "无法更改启动设置。",
       "REFRESH RATE": "刷新频率",
       "Seconds between stat readings. Higher values use less CPU; FPS stays live.": "读取统计数据的间隔（秒）。数值越大，CPU 占用越低；FPS 始终实时更新。",
-      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "读取 LibreHardwareMonitor 的间隔（秒），用于 CPU 温度、功耗、风扇和频率。"
+      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "读取 LibreHardwareMonitor 的间隔（秒），用于 CPU 温度、功耗、风扇和频率。",
+      "Settings:": "设置：",
+      "Opens the settings from the overlay, and starts the overlay from the settings.": "在悬浮层中打开设置，在设置中启动悬浮层。"
     },
     "overlay_display": {
       "FPS": "FPS",

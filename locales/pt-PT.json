@@ -199,7 +199,9 @@
       "Could not change the startup setting.": "Não foi possível alterar a definição de arranque.",
       "REFRESH RATE": "TAXA DE ATUALIZAÇÃO",
       "Seconds between stat readings. Higher values use less CPU; FPS stays live.": "Segundos entre leituras. Valores mais altos usam menos CPU; os FPS continuam em tempo real.",
-      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "Segundos entre leituras do LibreHardwareMonitor (temperatura, consumo, ventoinha e frequência do CPU)."
+      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "Segundos entre leituras do LibreHardwareMonitor (temperatura, consumo, ventoinha e frequência do CPU).",
+      "Settings:": "Definições:",
+      "Opens the settings from the overlay, and starts the overlay from the settings.": "Abre as definições a partir da sobreposição e inicia a sobreposição a partir das definições."
     },
     "overlay_display": {
       "FPS": "FPS",

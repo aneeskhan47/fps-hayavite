@@ -199,7 +199,9 @@
       "Could not change the startup setting.": "Impossible de modifier le réglage de démarrage.",
       "REFRESH RATE": "FRÉQUENCE D'ACTUALISATION",
       "Seconds between stat readings. Higher values use less CPU; FPS stays live.": "Secondes entre les relevés. Une valeur élevée utilise moins le CPU ; les FPS restent en direct.",
-      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "Secondes entre les relevés LibreHardwareMonitor (température, puissance, ventilateur et fréquence du CPU)."
+      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "Secondes entre les relevés LibreHardwareMonitor (température, puissance, ventilateur et fréquence du CPU).",
+      "Settings:": "Paramètres :",
+      "Opens the settings from the overlay, and starts the overlay from the settings.": "Ouvre les paramètres depuis la couche et démarre la couche depuis les paramètres."
     },
     "overlay_display": {
       "FPS": "FPS",

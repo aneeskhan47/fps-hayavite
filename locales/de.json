@@ -199,7 +199,9 @@
       "Could not change the startup setting.": "Die Autostart-Einstellung konnte nicht geändert werden.",
       "REFRESH RATE": "AKTUALISIERUNGSRATE",
       "Seconds between stat readings. Higher values use less CPU; FPS stays live.": "Sekunden zwischen den Messungen. Höhere Werte brauchen weniger CPU; FPS bleibt live.",
-      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "Sekunden zwischen LibreHardwareMonitor-Messungen (CPU-Temperatur, Leistung, Lüfter und Takt)."
+      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "Sekunden zwischen LibreHardwareMonitor-Messungen (CPU-Temperatur, Leistung, Lüfter und Takt).",
+      "Settings:": "Einstellungen:",
+      "Opens the settings from the overlay, and starts the overlay from the settings.": "Öffnet vom Overlay aus die Einstellungen und startet aus den Einstellungen das Overlay."
     },
     "overlay_display": {
       "FPS": "FPS",

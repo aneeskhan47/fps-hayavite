@@ -207,7 +207,9 @@
       "Could not change the startup setting.": "Could not change the startup setting.",
       "REFRESH RATE": "REFRESH RATE",
       "Seconds between stat readings. Higher values use less CPU; FPS stays live.": "Seconds between stat readings. Higher values use less CPU; FPS stays live.",
-      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock)."
+      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).",
+      "Settings:": "Settings:",
+      "Opens the settings from the overlay, and starts the overlay from the settings.": "Opens the settings from the overlay, and starts the overlay from the settings."
     },
     "overlay_display": {
       "FPS": "FPS",

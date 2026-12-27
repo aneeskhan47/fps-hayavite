@@ -199,7 +199,9 @@
       "Could not change the startup setting.": "Başlangıç ayarı değiştirilemedi.",
       "REFRESH RATE": "YENİLEME HIZI",
       "Seconds between stat readings. Higher values use less CPU; FPS stays live.": "Okumalar arasındaki saniye. Yüksek değerler daha az CPU kullanır; FPS canlı kalır.",
-      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "LibreHardwareMonitor okumaları arasındaki saniye (CPU sıcaklığı, güç, fan ve saat hızı)."
+      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "LibreHardwareMonitor okumaları arasındaki saniye (CPU sıcaklığı, güç, fan ve saat hızı).",
+      "Settings:": "Ayarlar:",
+      "Opens the settings from the overlay, and starts the overlay from the settings.": "Katmandan ayarları açar, ayarlardan katmanı başlatır."
     },
     "overlay_display": {
       "FPS": "FPS",
