@@ -12,7 +12,7 @@
 #define IDM_RESET_POS 1006
 
 // Current version
-#define APP_VERSION "v2.0.1-test1"
+#define APP_VERSION "v2.1.0"
 
 // Settings window: fixed outer width (px), vertical resize minimum outer height
 static const int kConfigDlgOuterW = 680;
