@@ -238,6 +238,11 @@ void SwitchToConfig()
 
     InitBackends();
     ShowWindow(g_hwnd, SW_SHOW);
+    // Opened by hotkey, another program is in front and Windows may refuse to hand over the
+    // foreground: raise the window above it either way.
+    SetWindowPos(g_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    SetWindowPos(g_hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    SetForegroundWindow(g_hwnd);
     g_Mode = MODE_CONFIG;
     g_lastInputMs = NowMs();
 }

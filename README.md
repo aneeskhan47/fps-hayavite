@@ -64,7 +64,7 @@ A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while
 - **Position & opacity** — Corners or drag-to-place; opacity for the overlay
 - **Persistent settings** — Saved next to the executable (`config.ini`)
 - **Fully click-through** — Does not steal mouse focus from games
-- **Custom hotkeys** — Toggle visibility and exit (default: **Insert** and **End**), optional reset of the FPS lows
+- **Custom hotkeys** — Toggle visibility and exit (default: **Insert** and **End**), optional reset of the FPS lows, optional switch between settings and overlay
 - **System tray** — Minimized when running in the background
 - **CTRL + drag / CTRL + right-click menu** — Move the overlay or open hide / settings / exit without affecting other apps
 - **Localization With RTL Support** — Supports 16 languages with RTL support for Arabic, Persian, Urdu, and other RTL languages.
@@ -130,6 +130,7 @@ Or build it yourself [(see below)](#building-from-source).
 | Toggle visibility | Your configured hotkey (default: **Insert**) |
 | Exit | Your configured hotkey (default: **End**) |
 | Reset 1% / 0.1% lows | Your configured hotkey (not set by default) |
+| Switch between settings and overlay | Your configured hotkey (not set by default) |
 | Settings / show / exit | Tray icon menu |
 
 > **Note:** The overlay only responds to CTRL when your mouse is hovering over it, so it won't interfere with CTRL shortcuts in other applications.

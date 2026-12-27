@@ -29,11 +29,14 @@ static bool WaitForNextSettingsFrame()
     constexpr double kActiveForMs = 600.0;  // after the last input: hover delays, queued events
     static double lastFrame = 0.0;
 
-    if (IsIconic(g_hwnd)) { WaitForWork(kIdleMs); return false; }
+    // The settings hotkey is polled between frames.
+    const double pollMs = g_Config.settingsKey != 0 ? 50.0 : kIdleMs;
+
+    if (IsIconic(g_hwnd)) { WaitForWork(pollMs); return false; }
     const double now = NowMs();
     const bool active = g_listeningFor != 0 || now - g_lastInputMs < kActiveForMs;
     const double wait = lastFrame + (active ? kActiveMs : kIdleMs) - now;
-    if (wait > 0.0) { WaitForWork(wait); return false; }
+    if (wait > 0.0) { WaitForWork(wait < pollMs ? wait : pollMs); return false; }
     lastFrame = now;
     return true;
 }
@@ -61,6 +64,7 @@ void RunSettingsFrame()
                     if (g_listeningFor == 1) g_Config.toggleKey = vk;
                     if (g_listeningFor == 2) g_Config.exitKey   = vk;
                     if (g_listeningFor == 3) g_Config.resetStatsKey = vk;
+                    if (g_listeningFor == 4) g_Config.settingsKey = vk;
                     g_listeningFor = 0;
                     break;
                 }
@@ -632,6 +636,9 @@ void RunSettingsFrame()
             DrawHotkeyRow("Exit:", 2, g_Config.exitKey);
             DrawHotkeyRow("Reset lows:", 3, g_Config.resetStatsKey, true);
             RtlMutedText(locale::T("Reset lows clears the 1% / 0.1% low history (e.g. after a loading screen)."));
+            ImGui::Spacing();
+            DrawHotkeyRow("Settings:", 4, g_Config.settingsKey, true);
+            RtlMutedText(locale::T("Opens the settings from the overlay, and starts the overlay from the settings."));
         }
         else if (g_Config.settingsTab == SETTINGS_TAB_STARTUP) {
             RtlSectionTitle(locale::T("STARTUP"));

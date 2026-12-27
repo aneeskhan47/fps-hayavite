@@ -93,6 +93,7 @@
     <ClCompile Include="..\src\gpu\gpu_vendor.cpp" />
     <ClCompile Include="test_frame_window.cpp" />
     <ClCompile Include="test_sensor_names.cpp" />
+    <ClCompile Include="test_key_press.cpp" />
     <ClCompile Include="test_startup_task.cpp" />
     <ClCompile Include="test_stats_logic.cpp" />
     <ClCompile Include="test_version_util.cpp" />

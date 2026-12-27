@@ -37,6 +37,7 @@
 #include "app/window.h"
 #include "app/tray_stats.h"
 #include "config/config.h"
+#include "core/key_press.h"
 #include "core/startup_task_xml.h"
 #include "gpu/gpu_native.h"
 #include "locale/locale.h"
@@ -76,6 +77,21 @@ static void ShowWelcomeMessage()
     );
     
     MarkWelcomeShown();
+}
+
+// Settings hotkey: opens the settings from the overlay, starts the overlay from the settings.
+static void PollSettingsKey()
+{
+    static KeyPress key;
+    if (g_Config.settingsKey == 0) return;
+    const SHORT state = GetAsyncKeyState(g_Config.settingsKey);
+    const bool inSettings = g_Mode == MODE_CONFIG;
+    const bool blocked = inSettings && (g_listeningFor != 0 || ImGui::GetIO().WantTextInput);
+    if (!key.Update((state & 0x8000) != 0, (state & 1) != 0, blocked)) return;
+    if (!inSettings)
+        g_Pending = CMD_SHOW_SETTINGS;
+    else if (g_lhwmInitFinished.load(std::memory_order_acquire))  // like the Start Overlay button
+        g_Pending = CMD_START_OVERLAY;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -191,6 +207,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR cmdLine, int)
     MSG msg = {};
     while (g_Running)
     {
+        PollSettingsKey();
         if (g_Pending == CMD_START_OVERLAY) { g_Pending = CMD_NONE; SwitchToOverlay(); }
         if (g_Pending == CMD_SHOW_SETTINGS) { g_Pending = CMD_NONE; SwitchToConfig();  }
         if (g_Pending == CMD_EXIT)          { g_Running = false; break; }

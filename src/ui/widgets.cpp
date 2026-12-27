@@ -164,7 +164,7 @@ void ReleaseHeaderIconTextures()
 }
 
 // ── Hotkey listener state ──
-int  g_listeningFor = 0;   // 0=none, 1=toggle, 2=exit, 3=reset FPS stats
+int  g_listeningFor = 0;   // 0=none, 1=toggle, 2=exit, 3=reset FPS stats, 4=settings
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Utility: key name from VK code

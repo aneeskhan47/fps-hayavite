@@ -111,6 +111,7 @@ struct OverlayConfig {
     int  toggleKey = VK_INSERT;
     int  exitKey   = VK_END;
     int  resetStatsKey = 0;   // clears the 1% / 0.1% lows history (0 = not bound)
+    int  settingsKey   = 0;   // overlay -> settings, settings -> start overlay (0 = not bound)
     float customX = -1.0f;    // custom position (-1 = use corner preset)
     float customY = -1.0f;
     int  selectedGpu = 0;     // selected GPU index (0 = first GPU)

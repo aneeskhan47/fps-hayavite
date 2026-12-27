@@ -299,6 +299,7 @@ void LoadConfig(OverlayConfig& cfg)
     cfg.toggleKey     = ReadIniInt("Hotkeys", "toggleKey", VK_INSERT);
     cfg.exitKey       = ReadIniInt("Hotkeys", "exitKey", VK_END);
     cfg.resetStatsKey = ReadIniInt("Hotkeys", "resetStatsKey", 0);
+    cfg.settingsKey   = ReadIniInt("Hotkeys", "settingsKey", 0);
     
     // GPU selection
     cfg.selectedGpu   = ReadIniInt("GPU", "selectedGpu", 0);
@@ -332,6 +333,7 @@ void LoadConfig(OverlayConfig& cfg)
     if (cfg.lhwmIntervalSec < 1) cfg.lhwmIntervalSec = 1;
     if (cfg.lhwmIntervalSec > 10) cfg.lhwmIntervalSec = 10;
     if (cfg.resetStatsKey < 0 || cfg.resetStatsKey > 255) cfg.resetStatsKey = 0;
+    if (cfg.settingsKey < 0 || cfg.settingsKey > 255) cfg.settingsKey = 0;
 }
 
 // Check if welcome message has been shown (separate from config)
@@ -423,6 +425,7 @@ void SaveConfig(const OverlayConfig& cfg)
     WriteIniInt("Hotkeys", "toggleKey", cfg.toggleKey);
     WriteIniInt("Hotkeys", "exitKey", cfg.exitKey);
     WriteIniInt("Hotkeys", "resetStatsKey", cfg.resetStatsKey);
+    WriteIniInt("Hotkeys", "settingsKey", cfg.settingsKey);
     
     // GPU selection
     WriteIniInt("GPU", "selectedGpu", cfg.selectedGpu);

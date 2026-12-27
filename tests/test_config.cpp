@@ -69,6 +69,7 @@ TEST_CASE(Config_SaveThenLoadRoundTrips)
     a.statsIntervalSec = 5;
     a.lhwmIntervalSec = 7;
     a.resetStatsKey = VK_F9;
+    a.settingsKey = VK_F8;
     a.showCpuPower = true;
     a.showTime = true;
     a.timeFormat = TIME_FORMAT_12H;
@@ -107,6 +108,7 @@ TEST_CASE(Config_SaveThenLoadRoundTrips)
     CHECK_EQ(b.statsIntervalSec, 5);
     CHECK_EQ(b.lhwmIntervalSec, 7);
     CHECK_EQ(b.resetStatsKey, VK_F9);
+    CHECK_EQ(b.settingsKey, VK_F8);
     CHECK_EQ(b.showCpuPower, true);
     CHECK_EQ(b.showTime, true);
     CHECK_EQ(b.timeFormat, TIME_FORMAT_12H);
@@ -186,6 +188,7 @@ TEST_CASE(Config_ClampsOutOfRangeValues)
     tmp.Set("Display", "ramDisplay", "9");
     tmp.Set("App", "settingsWindowH", "-5");
     tmp.Set("Hotkeys", "resetStatsKey", "999");
+    tmp.Set("Hotkeys", "settingsKey", "-7");
 
     OverlayConfig c;
     LoadConfig(c);
@@ -202,6 +205,7 @@ TEST_CASE(Config_ClampsOutOfRangeValues)
     CHECK_EQ(c.ramDisplay, MEM_SHOW_BOTH);
     CHECK_EQ(c.settingsWindowH, 0);
     CHECK_EQ(c.resetStatsKey, 0);
+    CHECK_EQ(c.settingsKey, 0);
 }
 
 TEST_CASE(Config_SaveKeepsPawnIORebootFlag)
