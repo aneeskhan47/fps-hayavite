@@ -564,8 +564,9 @@ void DrawHotkeyRow(const char* labelKey, int listenSlot, int& keyVk, bool cleara
 
     ImGui::PushID(listenSlot);
     if (!locale::IsRtl()) {
+        const float labelEnd = ImGui::GetCursorPosX() + ImGui::CalcTextSize(label).x + 10.f;
         ImGui::Text("%s", label);
-        ImGui::SameLine(130);
+        ImGui::SameLine(labelEnd > 130.f ? labelEnd : 130.f);  // long translations push the key right
         if (listening) {
             ImGui::TextColored(ImVec4(1, .8f, .2f, 1), "%s", listenHint);
             ImGui::SameLine();
