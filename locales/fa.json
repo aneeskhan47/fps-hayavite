@@ -193,7 +193,15 @@
       "Warning > %d°": "هشدار > %d°",
       "Critical < %d": "بحرانی < %d",
       "Critical > %d%%": "بحرانی > %d%%",
-      "Critical > %d°": "بحرانی > %d°"
+      "Critical > %d°": "بحرانی > %d°",
+      "  Start with Windows": "  اجرا هنگام شروع ویندوز",
+      "Starts FPS Hayavite when you sign in, with the overlay already running.": "برنامه هنگام ورود به ویندوز اجرا می‌شود و لایه از همان ابتدا فعال است.",
+      "Could not change the startup setting.": "تغییر تنظیم اجرای خودکار ممکن نشد.",
+      "REFRESH RATE": "نرخ به‌روزرسانی",
+      "Seconds between stat readings. Higher values use less CPU; FPS stays live.": "فاصلهٔ خواندن آمار به ثانیه. مقدار بیشتر پردازنده را کمتر درگیر می‌کند و نرخ فریم زنده می‌ماند.",
+      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "فاصلهٔ خواندن دما، توان، فن و فرکانس پردازنده به ثانیه با LibreHardwareMonitor",
+      "Settings:": "تنظیمات:",
+      "Opens the settings from the overlay, and starts the overlay from the settings.": "از لایه، تنظیمات را باز می‌کند و از تنظیمات، لایه را اجرا می‌کند."
     },
     "overlay_display": {
       "FPS": "FPS",

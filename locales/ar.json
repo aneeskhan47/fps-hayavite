@@ -204,7 +204,15 @@
       "Warning > %d°": "تحذير > %d°",
       "Critical < %d": "حرج < %d",
       "Critical > %d%%": "حرج > %d%%",
-      "Critical > %d°": "حرج > %d°"
+      "Critical > %d°": "حرج > %d°",
+      "  Start with Windows": "  التشغيل مع بدء ويندوز",
+      "Starts FPS Hayavite when you sign in, with the overlay already running.": "يبدأ البرنامج عند تسجيل الدخول مع تشغيل الطبقة مباشرة.",
+      "Could not change the startup setting.": "تعذّر تغيير إعداد بدء التشغيل.",
+      "REFRESH RATE": "معدل التحديث",
+      "Seconds between stat readings. Higher values use less CPU; FPS stays live.": "عدد الثواني بين قراءات الإحصاءات. القيم الأعلى تستهلك المعالج أقل، ويبقى معدل الإطارات مباشرًا.",
+      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "عدد الثواني بين قراءات حساسات المعالج: الحرارة والاستهلاك والمروحة والتردد عبر LibreHardwareMonitor",
+      "Settings:": "الإعدادات:",
+      "Opens the settings from the overlay, and starts the overlay from the settings.": "يفتح الإعدادات من الطبقة، ويشغّل الطبقة من الإعدادات."
     },
     "overlay_display": {
       "FPS": "FPS",

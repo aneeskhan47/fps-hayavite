@@ -197,20 +197,6 @@ static void DrawSteamLayout(const OverlayLayoutCtx& c)
 
     ImGui::SetWindowFontScale(1.0f * ss);
 
-    // Full-row hit target so CTRL+drag works on labels/values (not only padding)
-    ImVec2 steamRowStart = ImGui::GetCursorPos();
-    if (ctrlHeld) {
-        float rowH = lineH * (showMetaLine ? 2.45f : 1.55f);
-        float rowW = ImGui::GetContentRegionAvail().x;
-        if (rowW < 32.f)
-            rowW = ImGui::GetWindowWidth() - ImGui::GetCursorPos().x - ImGui::GetStyle().WindowPadding.x;
-        ImGui::InvisibleButton("##SteamBarDrag", ImVec2(rowW, rowH));
-        ImGuiWindow* wbar = ImGui::GetCurrentWindow();
-        if (ImGui::IsItemActive() && ImGui::IsMouseDragging(0))
-            ImGui::StartMouseMovingWindow(wbar);
-        ImGui::SetCursorPos(steamRowStart);
-    }
-
     bool needSep = false;
 
     if (g_Config.showFPS) {
@@ -844,8 +830,31 @@ static void DrawVerticalLayout(const OverlayLayoutCtx& c)
     ImGui::SetWindowFontScale(1.0f);
 }
 
+// The overlay window sits exactly around the stats box. Its size is rounded up so that values
+// changing width ("9%" -> "10%") rarely resize it; the extra strip is fully transparent.
+static void PlaceOverlayWindow(int x, int y, int w, int h)
+{
+    static HWND lastHwnd = nullptr;
+    static RECT last = {};
+    w = (w + 31) / 32 * 32;
+    h = (h + 31) / 32 * 32;
+    const RECT r = { x, y, x + w, y + h };
+    if (lastHwnd == g_hwnd && EqualRect(&r, &last)) return;
+    lastHwnd = g_hwnd;
+    last = r;
+    SetWindowPos(g_hwnd, nullptr, x, y, w, h, SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE);
+}
+
+static float ClampF(float v, float lo, float hi) { return v > hi ? (hi > lo ? hi : lo) : (v < lo ? lo : v); }
+
 void RunOverlayFrame()
 {
+    constexpr double kFrameMs = 100.0;             // stats: the FPS capture updates 10 times a second
+    constexpr double kInteractMs = 1000.0 / 60.0;  // while CTRL is held over the overlay
+    constexpr double kPollMs = 30.0;               // hotkeys and CTRL between frames
+    static double lastFrame = 0.0;
+    static int  layoutPasses = 0;  // frames drawn off screen while the box settles on its size
+
     // ── Hotkeys (user-configurable) ──
     if (GetAsyncKeyState(g_Config.toggleKey) & 1)
         g_OvlVisible = !g_OvlVisible;
@@ -858,17 +867,18 @@ void RunOverlayFrame()
     static bool wasVisible = true;
     if (g_OvlVisible != wasVisible) {
         ShowWindow(g_hwnd, g_OvlVisible ? SW_SHOWNA : SW_HIDE);
-        if (g_OvlVisible) BringOverlayToTop();
+        if (g_OvlVisible) { BringOverlayToTop(); ForceNextPresent(); lastFrame = 0.0; }
         wasVisible = g_OvlVisible;
     }
 
     if (!g_OvlVisible) {
         // Hidden: keep the tray icons live (stats are only read while something shows them).
-        if (g_Config.trayIcons) {
+        if (g_Config.trayIcons && NowMs() - lastFrame >= kFrameMs) {
+            lastFrame = NowMs();
             UpdateLiveStats();
             UpdateTrayStats();
         }
-        Sleep(50);
+        WaitForWork(50.0);
         return;
     }
 
@@ -883,22 +893,12 @@ void RunOverlayFrame()
         const ULONGLONG nowMs = GetTickCount64();
         if (!wasShown || fg != lastForeground || nowMs - lastRaise >= 2000) {
             if (fg != g_hwnd) BringOverlayToTop();
+            ForceNextPresent();
             lastForeground = fg;
             lastRaise = nowMs;
         }
         wasShown = true;
     }
-
-    // ── Tracked process, CPU / GPU / RAM readings ──
-    UpdateLiveStats();
-    UpdateTrayStats();
-    const float cpuUsage = g_cpuUsage;
-    const float ramUsed  = g_ramUsed;
-    const float ramTotal = g_ramTotal;
-
-    // ── Game frame statistics (PresentMon capture, refreshed in UpdateLiveStats) ──
-    const fps::FrameStats frames = g_frameStats;
-    const float gameFps = frames.fps;
 
     // ── Handle CTRL key for dragging / right-click menu ──
     // Only respond to CTRL when cursor is hovering over the overlay
@@ -908,15 +908,18 @@ void RunOverlayFrame()
     bool leftMouseDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
     
     // Track interaction and drag state separately
-    // - interactionActive: controls click-through and window flags
-    // - g_isDragging: controls VSync (set by ImGui's drag detection for accuracy)
+    // - interactionActive: controls click-through and the CTRL look
+    // - g_isDragging: the box follows the mouse
     static bool interactionActive = false;
-    
-    // Reset drag state when mouse released
+    static bool leftWasDown = false;
+    static POINT grab = {};  // cursor position inside the box when the drag started
+    const bool leftJustPressed = leftMouseDown && !leftWasDown;
+    leftWasDown = leftMouseDown;
+
     if (!leftMouseDown) {
         g_isDragging = false;
     }
-    
+
     // Enter interaction mode: Ctrl held AND cursor over overlay
     if (ctrlKeyDown && cursorOverOverlay) {
         interactionActive = true;
@@ -980,84 +983,70 @@ void RunOverlayFrame()
         }
     }
 
-    // ── ImGui frame ──
-    ImGui_ImplDX11_NewFrame();
-    ImGui_ImplWin32_NewFrame();
-    ImGui::NewFrame();
+    if (!g_OvlVisible) return;
 
-    // Position: use custom if set, otherwise use corner preset
-    // IMPORTANT: Don't set position during interaction mode - let ImGui handle dragging
-    float margin = (g_Config.layoutStyle == LAYOUT_STEAM) ? 0.f : 16.f;
+    // ── Dragging: remember where the box goes, relative to the work area ──
     RECT work{};
     SystemParametersInfo(SPI_GETWORKAREA, 0, &work, 0);
     const float wx = (float)work.left;
     const float wy = (float)work.top;
     const float sw = (float)(work.right - work.left);
     const float sh = (float)(work.bottom - work.top);
-    ImVec2 pos, pivot = {0, 0};
-    bool hasCustomPos = (g_Config.customX >= 0 && g_Config.customY >= 0);
-    
-    if (hasCustomPos) {
-        // User has dragged the overlay - use their position
-        pos = ImVec2(g_Config.customX, g_Config.customY);
-    } else {
-        // Use corner preset (coordinates within primary monitor work area)
-        switch (g_Config.position) {
-            default:
-            case POS_TOP_LEFT:
-                pos = ImVec2(wx + margin, wy + margin);
-                pivot = {0, 0};
-                break;
-            case POS_TOP_CENTER:
-                pos = ImVec2(wx + sw * 0.5f, wy + margin);
-                pivot = {0.5f, 0};
-                break;
-            case POS_TOP_RIGHT:
-                pos = ImVec2(wx + sw - margin, wy + margin);
-                pivot = {1, 0};
-                break;
-            case POS_BOTTOM_LEFT:
-                pos = ImVec2(wx + margin, wy + sh - margin);
-                pivot = {0, 1};
-                break;
-            case POS_BOTTOM_CENTER:
-                pos = ImVec2(wx + sw * 0.5f, wy + sh - margin);
-                pivot = {0.5f, 1};
-                break;
-            case POS_BOTTOM_RIGHT:
-                pos = ImVec2(wx + sw - margin, wy + sh - margin);
-                pivot = {1, 1};
-                break;
-        }
+    if (ctrlHeld && leftJustPressed && cursorOverOverlay) {
+        g_isDragging = true;
+        grab = { cursorPt.x - g_overlayBounds.left, cursorPt.y - g_overlayBounds.top };
     }
-    
-    // Only set position when NOT in interaction mode to avoid fighting with ImGui's drag
-    // - When not interacting: set position (either corner preset or saved custom position)
-    // - When interacting (ctrlHeld): let ImGui manage position freely for smooth dragging
-    // - g_overlayForceCornerSnap: after "Reset Position" menu, snap to corner even if CTRL still held
+    if (g_isDragging) {
+        const float boxW = (float)(g_overlayBounds.right - g_overlayBounds.left);
+        const float boxH = (float)(g_overlayBounds.bottom - g_overlayBounds.top);
+        g_Config.customX = ClampF((float)(cursorPt.x - grab.x) - wx, 0.f, sw - boxW);
+        g_Config.customY = ClampF((float)(cursorPt.y - grab.y) - wy, 0.f, sh - boxH);
+    }
+
+    // ── Pacing: input is polled above; a frame is only built when it is due ──
     {
-        bool forceSnap = g_overlayForceCornerSnap;
-        if (forceSnap)
-            g_overlayForceCornerSnap = false;
-        if (!ctrlHeld || forceSnap) {
-            ImGui::SetNextWindowPos(pos, hasCustomPos ? ImGuiCond_Once : ImGuiCond_Always, pivot);
+        static bool interactedLastFrame = false;
+        const double now = NowMs();
+        const bool stateChanged = ctrlHeld != interactedLastFrame || g_overlayForceCornerSnap;
+        const double wait = lastFrame + (ctrlHeld ? kInteractMs : kFrameMs) - now;
+        if (wait > 0.0 && !stateChanged && layoutPasses == 0) {
+            WaitForWork(wait < kPollMs ? wait : kPollMs);
+            return;
         }
+        interactedLastFrame = ctrlHeld;
+        g_overlayForceCornerSnap = false;  // the position below is always taken from g_Config
+        lastFrame = now;
     }
-    
+
+    // ── Tracked process, CPU / GPU / RAM readings ──
+    UpdateLiveStats();
+    UpdateTrayStats();
+    const float cpuUsage = g_cpuUsage;
+    const float ramUsed  = g_ramUsed;
+    const float ramTotal = g_ramTotal;
+
+    // ── Game frame statistics (PresentMon capture, refreshed in UpdateLiveStats) ──
+    const fps::FrameStats frames = g_frameStats;
+    const float gameFps = frames.fps;
+
+    // ── ImGui frame ──
+    // The stats box is drawn at the window's origin and the window itself is moved on screen.
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGui::GetIO().DisplaySize = ImVec2(sw, sh);  // the box may grow up to the work area
+    ImGui::NewFrame();
+    ImGui::SetNextWindowPos(ImVec2(0.f, 0.f), ImGuiCond_Always);
+
     ImGui::SetNextWindowBgAlpha(OverlayBgAlpha(ctrlHeld));
 
     const float ovSc = g_Config.overlayScale / 100.f;
 
-    // Window flags - allow dragging when CTRL is held
-    ImGuiWindowFlags wf =
+    const ImGuiWindowFlags wf =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
         ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
-        ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
-    
-    if (!ctrlHeld) {
-        wf |= ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoInputs;
-    }
+        ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
+        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoInputs;
 
     if (g_Config.layoutStyle == LAYOUT_STEAM) {
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.f * ovSc, 6.f * ovSc));
@@ -1072,29 +1061,9 @@ void RunOverlayFrame()
     if (g_overlayFont) ImGui::PushFont(g_overlayFont, 0.0f);  // font from the Colors page
     ImGui::Begin("##ovl", nullptr, wf);
     
-    // Update overlay bounds for hit-testing (used for context menu check)
-    {
-        ImVec2 wPos = ImGui::GetWindowPos();
-        ImVec2 wSize = ImGui::GetWindowSize();
-        g_overlayBounds.left   = (LONG)wPos.x;
-        g_overlayBounds.top    = (LONG)wPos.y;
-        g_overlayBounds.right  = (LONG)(wPos.x + wSize.x);
-        g_overlayBounds.bottom = (LONG)(wPos.y + wSize.y);
-    }
-    
-    // Save position when dragged and update drag state
-    if (ctrlHeld) {
-        ImVec2 winPos = ImGui::GetWindowPos();
-        g_Config.customX = winPos.x;
-        g_Config.customY = winPos.y;
-        
-        // Disable VSync as soon as user clicks in interaction mode
-        // (don't wait for drag threshold - this prevents initial lag)
-        if (leftMouseDown) {
-            g_isDragging = true;
-        }
-    }
-    
+    ImGuiWindow* const box = ImGui::GetCurrentWindow();
+    const ImVec2 boxSize = ImGui::GetWindowSize();
+
     // ── Draw glowing border when CTRL is held ──
     if (ctrlHeld) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -1145,6 +1114,33 @@ void RunOverlayFrame()
         ImGui::PopStyleColor(2);
         ImGui::PopStyleVar(4);
     }
+
+    // ImGui sizes the box from the previous frame's text. Redo the frame right away when the text
+    // no longer fits, so a cut-off box is never shown.
+    const ImVec2 nextSize = ImGui::CalcWindowNextAutoFitSize(box);
+    if ((box->Hidden || nextSize.x != boxSize.x || nextSize.y != boxSize.y) && layoutPasses < 4) {
+        layoutPasses++;
+        ImGui::EndFrame();
+        return;
+    }
+    layoutPasses = 0;
+
+    // ── Where the box goes: dragged position (relative to the work area) or corner preset ──
+    const float margin = (g_Config.layoutStyle == LAYOUT_STEAM) ? 0.f : 16.f;
+    float x = margin, y = margin;
+    if (g_Config.customX >= 0 && g_Config.customY >= 0) {
+        x = ClampF(g_Config.customX, 0.f, sw - boxSize.x);
+        y = ClampF(g_Config.customY, 0.f, sh - boxSize.y);
+    } else {
+        const int p = g_Config.position;
+        if (p == POS_TOP_CENTER || p == POS_BOTTOM_CENTER)     x = (sw - boxSize.x) * 0.5f;
+        else if (p == POS_TOP_RIGHT || p == POS_BOTTOM_RIGHT)  x = sw - margin - boxSize.x;
+        if (p == POS_BOTTOM_LEFT || p == POS_BOTTOM_CENTER || p == POS_BOTTOM_RIGHT)
+            y = sh - margin - boxSize.y;
+    }
+    const int px = (int)(wx + x), py = (int)(wy + y);
+    g_overlayBounds = { px, py, px + (int)ceilf(boxSize.x), py + (int)ceilf(boxSize.y) };
+    PlaceOverlayWindow(px, py, (int)ceilf(boxSize.x), (int)ceilf(boxSize.y));
 
     Present(0, 0, 0, 0);
 }

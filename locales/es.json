@@ -193,7 +193,15 @@
       "Warning > %d°": "Advertencia > %d°",
       "Critical < %d": "Crítico < %d",
       "Critical > %d%%": "Crítico > %d%%",
-      "Critical > %d°": "Crítico > %d°"
+      "Critical > %d°": "Crítico > %d°",
+      "  Start with Windows": "  Iniciar con Windows",
+      "Starts FPS Hayavite when you sign in, with the overlay already running.": "Inicia FPS Hayavite al iniciar sesión, con la superposición ya en marcha.",
+      "Could not change the startup setting.": "No se pudo cambiar la opción de inicio.",
+      "REFRESH RATE": "FRECUENCIA DE ACTUALIZACIÓN",
+      "Seconds between stat readings. Higher values use less CPU; FPS stays live.": "Segundos entre lecturas. Los valores altos usan menos CPU; los FPS siguen en directo.",
+      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "Segundos entre lecturas de LibreHardwareMonitor (temperatura, potencia, ventilador y frecuencia de la CPU).",
+      "Settings:": "Configuración:",
+      "Opens the settings from the overlay, and starts the overlay from the settings.": "Abre la configuración desde la superposición e inicia la superposición desde la configuración."
     },
     "overlay_display": {
       "FPS": "FPS",

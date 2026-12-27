@@ -101,7 +101,9 @@
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\app\app_state.cpp" />
     <ClCompile Include="src\app\pawnio.cpp" />
+    <ClCompile Include="src\app\startup_task.cpp" />
     <ClCompile Include="src\app\update_checker.cpp" />
+    <ClCompile Include="src\core\startup_task_xml.cpp" />
     <ClCompile Include="src\app\window.cpp" />
     <ClCompile Include="src\config\config.cpp" />
     <ClCompile Include="src\core\format.cpp" />
@@ -160,7 +162,10 @@
   <ItemGroup>
     <ClInclude Include="src\app\app.h" />
     <ClInclude Include="src\app\pawnio.h" />
+    <ClInclude Include="src\app\startup_task.h" />
     <ClInclude Include="src\app\update_checker.h" />
+    <ClInclude Include="src\core\key_press.h" />
+    <ClInclude Include="src\core\startup_task_xml.h" />
     <ClInclude Include="src\app\window.h" />
     <ClInclude Include="src\config\config.h" />
     <ClInclude Include="src\core\format.h" />

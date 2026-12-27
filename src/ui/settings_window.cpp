@@ -1,6 +1,7 @@
 #include "ui/settings_window.h"
 
 #include "app/app.h"
+#include "app/startup_task.h"
 #include "app/update_checker.h"
 #include "app/window.h"
 #include "config/config.h"
@@ -19,8 +20,30 @@
 #include "imgui_impl_win32.h"
 #include "imgui_impl_dx11.h"
 
+// Redraw pacing: smooth while the window is being used, a few checks a second otherwise (sensor
+// loading state, update notice), nothing while minimized.
+static bool WaitForNextSettingsFrame()
+{
+    constexpr double kActiveMs = 1000.0 / 60.0;
+    constexpr double kIdleMs = 250.0;
+    constexpr double kActiveForMs = 600.0;  // after the last input: hover delays, queued events
+    static double lastFrame = 0.0;
+
+    // The settings hotkey is polled between frames.
+    const double pollMs = g_Config.settingsKey != 0 ? 50.0 : kIdleMs;
+
+    if (IsIconic(g_hwnd)) { WaitForWork(pollMs); return false; }
+    const double now = NowMs();
+    const bool active = g_listeningFor != 0 || now - g_lastInputMs < kActiveForMs;
+    const double wait = lastFrame + (active ? kActiveMs : kIdleMs) - now;
+    if (wait > 0.0) { WaitForWork(wait < pollMs ? wait : pollMs); return false; }
+    lastFrame = now;
+    return true;
+}
+
 void RunSettingsFrame()
 {
+    if (!WaitForNextSettingsFrame()) return;
     ImGuiIO& io = ImGui::GetIO();
 
     // ── Hotkey listener (runs even during config rendering) ──
@@ -41,6 +64,7 @@ void RunSettingsFrame()
                     if (g_listeningFor == 1) g_Config.toggleKey = vk;
                     if (g_listeningFor == 2) g_Config.exitKey   = vk;
                     if (g_listeningFor == 3) g_Config.resetStatsKey = vk;
+                    if (g_listeningFor == 4) g_Config.settingsKey = vk;
                     g_listeningFor = 0;
                     break;
                 }
@@ -168,7 +192,7 @@ void RunSettingsFrame()
                 if (g_Config.showLows) {
                     ImGui::Indent(16.f);
                     ImGui::SetNextItemWidth(-1);
-                    ImGui::SliderInt("##lowswin", &g_Config.lowsWindowSec, 5, 120, locale::T("Last %d s"));
+                    ImGui::SliderInt("##lowswin", &g_Config.lowsWindowSec, 5, 120, locale::TF("Last %d s", g_Config.lowsWindowSec));
                     if (ImGui::IsItemDeactivatedAfterEdit())
                         fps::SetLowsWindowSeconds(g_Config.lowsWindowSec);
                     if (ImGui::IsItemHovered())
@@ -256,6 +280,16 @@ void RunSettingsFrame()
                 RtlCheckbox(locale::T("  Show Seconds"), &g_Config.timeShowSeconds);
                 ImGui::Unindent(16.f);
             }
+            ImGui::Spacing(); ImGui::Spacing();
+            RtlSectionTitle(locale::T("REFRESH RATE"));
+            ImGui::Spacing();
+            ImGui::SetNextItemWidth(-1);
+            ImGui::SliderInt("##statsinterval", &g_Config.statsIntervalSec, 1, 10, "%d s", ImGuiSliderFlags_AlwaysClamp);
+            RtlMutedText(locale::T("Seconds between stat readings. Higher values use less CPU; FPS stays live."));
+            ImGui::Spacing();
+            ImGui::SetNextItemWidth(-1);
+            ImGui::SliderInt("##lhwminterval", &g_Config.lhwmIntervalSec, 1, 10, "%d s", ImGuiSliderFlags_AlwaysClamp);
+            RtlMutedText(locale::T("Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock)."));
         }
         else if (g_Config.settingsTab == SETTINGS_TAB_GPU) {
             RtlSectionTitle(locale::T("GPU SELECTION"));
@@ -602,9 +636,23 @@ void RunSettingsFrame()
             DrawHotkeyRow("Exit:", 2, g_Config.exitKey);
             DrawHotkeyRow("Reset lows:", 3, g_Config.resetStatsKey, true);
             RtlMutedText(locale::T("Reset lows clears the 1% / 0.1% low history (e.g. after a loading screen)."));
+            ImGui::Spacing();
+            DrawHotkeyRow("Settings:", 4, g_Config.settingsKey, true);
+            RtlMutedText(locale::T("Opens the settings from the overlay, and starts the overlay from the settings."));
         }
         else if (g_Config.settingsTab == SETTINGS_TAB_STARTUP) {
             RtlSectionTitle(locale::T("STARTUP"));
+            ImGui::Spacing();
+            // The setting lives in Task Scheduler, not config.ini: ask it once.
+            static bool startWithWindows = IsStartWithWindowsEnabled();
+            static bool startupFailed = false;
+            if (RtlCheckbox(locale::T("  Start with Windows"), &startWithWindows)) {
+                startupFailed = !SetStartWithWindows(startWithWindows);
+                startWithWindows = IsStartWithWindowsEnabled();
+            }
+            if (startupFailed)
+                ImGui::TextColored(ImVec4(.9f,.4f,.2f,1), "%s", locale::T("Could not change the startup setting."));
+            RtlMutedText(locale::T("Starts FPS Hayavite when you sign in, with the overlay already running."));
             ImGui::Spacing();
             RtlCheckbox(locale::T("  Start overlay immediately"), &g_Config.autoStart);
             if (ImGui::IsItemHovered())

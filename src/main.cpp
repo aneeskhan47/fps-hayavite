@@ -24,6 +24,7 @@
 // Requires: run as Administrator for game FPS capture (PresentMon's trace session needs it)
 
 #include <windows.h>
+#include <cstring>
 #include <thread>
 
 #include "imgui.h"
@@ -36,6 +37,8 @@
 #include "app/window.h"
 #include "app/tray_stats.h"
 #include "config/config.h"
+#include "core/key_press.h"
+#include "core/startup_task_xml.h"
 #include "gpu/gpu_native.h"
 #include "locale/locale.h"
 #include "stats/cpu_usage.h"
@@ -76,12 +79,28 @@ static void ShowWelcomeMessage()
     MarkWelcomeShown();
 }
 
+// Settings hotkey: opens the settings from the overlay, starts the overlay from the settings.
+static void PollSettingsKey()
+{
+    static KeyPress key;
+    if (g_Config.settingsKey == 0) return;
+    const SHORT state = GetAsyncKeyState(g_Config.settingsKey);
+    const bool inSettings = g_Mode == MODE_CONFIG;
+    const bool blocked = inSettings && (g_listeningFor != 0 || ImGui::GetIO().WantTextInput);
+    if (!key.Update((state & 0x8000) != 0, (state & 1) != 0, blocked)) return;
+    if (!inSettings)
+        g_Pending = CMD_SHOW_SETTINGS;
+    else if (g_lhwmInitFinished.load(std::memory_order_acquire))  // like the Start Overlay button
+        g_Pending = CMD_START_OVERLAY;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // WinMain
 // ═══════════════════════════════════════════════════════════════════════════
-int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
+int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR cmdLine, int)
 {
     g_hInstance = hInst;
+    const bool startedAtSignIn = cmdLine && strstr(cmdLine, STARTUP_SWITCH);  // "Start with Windows"
 
     // ── Load saved configuration ──
     LoadConfig(g_Config);
@@ -153,8 +172,9 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
         g_cpuTempAvailable = (testTemp > 0.0f && testTemp < 150.0f);
     }
 
-    // Show config window (unless auto-start is enabled)
-    if (!g_Config.autoStart) {
+    // Show config window (unless the overlay starts right away)
+    const bool startOverlayNow = g_Config.autoStart || startedAtSignIn;
+    if (!startOverlayNow) {
         ShowWindow(g_hwnd, SW_SHOW);
         UpdateWindow(g_hwnd);
     }
@@ -179,7 +199,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
 
 
     // ── Auto-start overlay if enabled ──
-    if (g_Config.autoStart) {
+    if (startOverlayNow) {
         g_Pending = CMD_START_OVERLAY;
     }
 
@@ -187,11 +207,13 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
     MSG msg = {};
     while (g_Running)
     {
+        PollSettingsKey();
         if (g_Pending == CMD_START_OVERLAY) { g_Pending = CMD_NONE; SwitchToOverlay(); }
         if (g_Pending == CMD_SHOW_SETTINGS) { g_Pending = CMD_NONE; SwitchToConfig();  }
         if (g_Pending == CMD_EXIT)          { g_Running = false; break; }
 
         while (PeekMessage(&msg, nullptr, 0U, 0U, PM_REMOVE)) {
+            g_lastInputMs = NowMs();
             TranslateMessage(&msg); DispatchMessage(&msg);
             if (msg.message == WM_QUIT) g_Running = false;
         }
@@ -204,6 +226,11 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
             locale::ApplyImGuiRtlFlags();
             g_fontsNeedReload = false;
         }
+
+        // Sample the GPU only while something shows it: polling can keep a laptop's GPU awake.
+        gpu::SetSampling(g_Mode == MODE_OVERLAY && (g_OvlVisible || g_Config.trayIcons),
+                         g_Config.showGpuCoreFreq || g_Config.TrayWants(TRAY_GPU_CLOCK),
+                         g_Config.statsIntervalSec * 1000);
 
         // Latest native GPU readings (cheap copy; sampled on the gpu_native thread)
         g_gpuNative = gpu::GetSample();

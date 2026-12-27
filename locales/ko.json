@@ -193,7 +193,15 @@
       "Warning > %d°": "경고 > %d°",
       "Critical < %d": "위험 < %d",
       "Critical > %d%%": "위험 > %d%%",
-      "Critical > %d°": "위험 > %d°"
+      "Critical > %d°": "위험 > %d°",
+      "  Start with Windows": "  Windows 시작 시 실행",
+      "Starts FPS Hayavite when you sign in, with the overlay already running.": "로그인하면 FPS Hayavite가 실행되고 오버레이가 바로 시작됩니다.",
+      "Could not change the startup setting.": "시작 설정을 변경할 수 없습니다.",
+      "REFRESH RATE": "새로 고침 간격",
+      "Seconds between stat readings. Higher values use less CPU; FPS stays live.": "통계를 읽는 간격(초)입니다. 값이 클수록 CPU를 적게 사용하며 FPS는 항상 실시간입니다.",
+      "Seconds between LibreHardwareMonitor readings (CPU temperature, power, fan and clock).": "LibreHardwareMonitor를 읽는 간격(초)입니다. CPU 온도, 전력, 팬, 클럭에 적용됩니다.",
+      "Settings:": "설정:",
+      "Opens the settings from the overlay, and starts the overlay from the settings.": "오버레이에서는 설정을 열고, 설정에서는 오버레이를 시작합니다."
     },
     "overlay_display": {
       "FPS": "FPS",

@@ -2,7 +2,7 @@
 //
 // Sources, best first per metric:
 //   - The GPU vendor's own library, shipped with its driver (see gpu_vendor.h):
-//       NVIDIA NVML (nvml.dll): usage, temperature, VRAM, power, core clock
+//       NVIDIA NVML (nvml.dll): temperature, VRAM, power, core clock (usage only if PDH has none)
 //       AMD ADLX (amdadlx64.dll, RDNA and newer): usage, temperature, VRAM, power, fan, core clock
 //       Intel IGCL (ControlLib.dll, Arc and newer): usage, temperature, VRAM, power, fan, core clock
 //   - D3DKMT adapter / node perf data (WDDM 2.4+, what Task Manager uses): temperature, fan RPM,
@@ -54,9 +54,14 @@ const std::vector<Adapter>& Adapters();
 // Which adapter to sample (index into Adapters()); -1 stops sampling.
 void SetActiveAdapter(int index);
 
+// What the app currently shows. While !live the sampler only takes a few readings after an adapter
+// is selected (to find out what it supports) and then sleeps, so an idle GPU can stay asleep.
+// The core clock is read twice per interval, and only when wantClock.
+void SetSampling(bool live, bool wantClock, int intervalMs);
+
 Sample GetSample();
 
-// Other adapters to sample once per second (usage, temperature, VRAM, power, fan; no clock), for
+// Other adapters to sample along with the active one (usage, temperature, VRAM, power, fan; no clock), for
 // showing several GPUs at once. Indices into Adapters(); an empty list stops it.
 void SetExtraAdapters(const std::vector<int>& indices);
 // Latest readings of an adapter passed to SetExtraAdapters (all negative until the first).

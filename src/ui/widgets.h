@@ -4,7 +4,7 @@
 
 #include "imgui.h"
 
-extern int g_listeningFor;  // hotkey being rebound: 0=none, 1=toggle, 2=exit, 3=reset FPS stats
+extern int g_listeningFor;  // hotkey being rebound: 0=none, 1=toggle, 2=exit, 3=reset FPS stats, 4=settings
 
 void InitHeaderIconTextures();
 void ReleaseHeaderIconTextures();

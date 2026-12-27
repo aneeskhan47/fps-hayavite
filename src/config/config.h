@@ -86,6 +86,8 @@ struct OverlayConfig {
     bool showLows       = false;  // 1% and 0.1% low FPS
     bool showFrameGraph = false;  // frame time graph
     int  lowsWindowSec  = 30;     // history the lows are computed over (5..120 s)
+    int  statsIntervalSec = 1;    // seconds between CPU / GPU / RAM readings (1..10); FPS is always live
+    int  lhwmIntervalSec = 1;     // seconds between LibreHardwareMonitor sensor reads (1..10)
     bool showCpuUsage = true;
     bool showCpuTemp = true;
     bool showGpuUsage = true;
@@ -109,6 +111,7 @@ struct OverlayConfig {
     int  toggleKey = VK_INSERT;
     int  exitKey   = VK_END;
     int  resetStatsKey = 0;   // clears the 1% / 0.1% lows history (0 = not bound)
+    int  settingsKey   = 0;   // overlay -> settings, settings -> start overlay (0 = not bound)
     float customX = -1.0f;    // custom position (-1 = use corner preset)
     float customY = -1.0f;
     int  selectedGpu = 0;     // selected GPU index (0 = first GPU)

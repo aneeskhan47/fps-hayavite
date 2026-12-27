@@ -77,6 +77,7 @@
     <ClCompile Include="..\src\core\format.cpp" />
     <ClCompile Include="..\src\core\tray_format.cpp" />
     <ClCompile Include="..\src\core\sensor_names.cpp" />
+    <ClCompile Include="..\src\core\startup_task_xml.cpp" />
     <ClCompile Include="..\src\core\stats_logic.cpp" />
     <ClCompile Include="..\src\core\version_util.cpp" />
     <ClCompile Include="..\src\fps\frame_window.cpp" />
@@ -92,6 +93,8 @@
     <ClCompile Include="..\src\gpu\gpu_vendor.cpp" />
     <ClCompile Include="test_frame_window.cpp" />
     <ClCompile Include="test_sensor_names.cpp" />
+    <ClCompile Include="test_key_press.cpp" />
+    <ClCompile Include="test_startup_task.cpp" />
     <ClCompile Include="test_stats_logic.cpp" />
     <ClCompile Include="test_version_util.cpp" />
   </ItemGroup>

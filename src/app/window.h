@@ -32,8 +32,15 @@ int  SettingsWindowMinHeight();
 void SwitchToOverlay();
 void SwitchToConfig();
 
-// ImGui::Render + clear + present (no VSync while the overlay is dragged).
+// ImGui::Render, then clear + draw + present, but only when the picture differs from the one
+// already on screen: every present makes the desktop compositor redraw the window's area.
+// Pacing is up to the caller (see WaitForWork), so it does not depend on VSync.
 void Present(float r, float g, float b, float a);
+void ForceNextPresent();  // the window lost its contents (resized, shown, new device)
+
+double NowMs();                 // monotonic clock, sub-millisecond
+void   WaitForWork(double ms);  // sleeps until a window message arrives or ms have passed
+extern double g_lastInputMs;    // NowMs() of the last window message (settings redraw pacing)
 
 void AppendMenuUtf8(HMENU m, UINT flags, UINT_PTR id, const char* utf8);
 
