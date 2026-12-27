@@ -14,7 +14,7 @@ A lightweight, no-bloat FPS overlay for Windows. Just stats on your screen while
 
 *Hayavite* blends the Japanese *hayai* (速い) and the French *vite*, both meaning **fast**.
 
-![Size](https://img.shields.io/badge/size-~9MB-brightgreen) ![Platform](https://img.shields.io/badge/platform-Windows-blue) ![License](https://img.shields.io/badge/license-GNU%20GPLv3-green) ![Version](https://img.shields.io/badge/version-v2.0.0-blue)
+![Size](https://img.shields.io/badge/size-~9MB-brightgreen) ![Platform](https://img.shields.io/badge/platform-Windows-blue) ![License](https://img.shields.io/badge/license-GNU%20GPLv3-green) ![Version](https://img.shields.io/badge/version-v2.1.0-blue)
 
 > [!WARNING]
 > **Official Distribution Only:** This GitHub repository (<https://github.com/aneeskhan47/fps-overlay>) is the **only official and authorized source** for FPS Hayavite.
